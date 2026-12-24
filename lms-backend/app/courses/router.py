@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status, UploadFile, File, Form, Body
+from fastapi import APIRouter, Depends, status, UploadFile, File, Form
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List, Union
@@ -355,13 +355,3 @@ async def check_enrollment_status(
         "isEnrolled": is_enrolled,
         "enrollment": enrollment
     }
-
-
-@router.patch("/{courseId}/progress", status_code=status.HTTP_200_OK)
-async def update_progress(
-    courseId: str,
-    progress: float = Body(..., embed=True),
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    return await course_service.update_progress(db, courseId, current_user["userId"], progress)

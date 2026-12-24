@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Video, Users, Eye, Clock, Upload, TrendingUp, Play, Loader2, AlertCircle } from "lucide-react";
 import VideoPlayerModal from "./VideoPlayerModal";
 import facultyApi from "../../utils/facultyApi";
+import { formatLearningTime } from "../../utils/formatTime";
 
 // Format relative time
 const formatRelativeTime = (dateString) => {
@@ -36,7 +37,15 @@ const formatNumber = (num) => {
   return num.toString();
 };
 
+// Compare the last 30 days with the 30 before them
+const describeChange = (now, before, format = String) => {
+  if (!now && !before) return "None in the last 30 days";
+  if (now === before) return "Last 30 days, no change";
+  return `Last 30 days, ${now > before ? "up" : "down"} from ${format(before)}`;
+};
+
 const DashboardOverview = ({ setActiveTab }) => {
+  const [engagement, setEngagement] = useState(null);
   const [stats, setStats] = useState(null);
   const [recentVideos, setRecentVideos] = useState([]);
   const [selectedVideo, setSelectedVideo] = useState(null);
@@ -49,11 +58,14 @@ const DashboardOverview = ({ setActiveTab }) => {
       setError("");
 
       try {
-        // Fetch both stats and recent videos in parallel
-        const [statsResponse, videosResponse] = await Promise.all([
+        // Fetch everything in parallel
+        const [statsResponse, videosResponse, engagementResponse] = await Promise.all([
           facultyApi.getMyVideoStats(),
           facultyApi.getMyRecentVideos(5),
+          facultyApi.getEngagement(),
         ]);
+
+        setEngagement(engagementResponse);
 
         if (statsResponse.success) {
           setStats(statsResponse.data);
@@ -91,15 +103,19 @@ const DashboardOverview = ({ setActiveTab }) => {
     },
     {
       label: "Active Students",
-      value: "—",
-      change: "Coming soon",
+      value: engagement ? formatNumber(engagement.activeStudents) : "0",
+      change: engagement
+        ? describeChange(engagement.activeStudents, engagement.activeStudentsBefore)
+        : "",
       icon: Users,
       color: "bg-purple-500",
     },
     {
-      label: "Watch Time",
-      value: "—",
-      change: "Coming soon",
+      label: "Learning Time",
+      value: formatLearningTime(engagement?.learningSeconds),
+      change: engagement
+        ? describeChange(engagement.learningSeconds, engagement.learningSecondsBefore, formatLearningTime)
+        : "",
       icon: Clock,
       color: "bg-orange-500",
     },
@@ -174,7 +190,6 @@ const DashboardOverview = ({ setActiveTab }) => {
               >
                 <stat.icon className="w-6 h-6 text-white" />
               </div>
-              <TrendingUp className="w-5 h-5 text-emerald-500" />
             </div>
             <p className="text-2xl font-bold text-gray-900">{stat.value}</p>
             <p className="text-sm text-gray-500 mt-1">{stat.label}</p>

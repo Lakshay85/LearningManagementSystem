@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   ArrowLeft,
+  ArrowRight,
   Video,
   FileText,
   BookOpen,
@@ -24,11 +25,13 @@ import {
   X,
   ClipboardCheck,
 } from "lucide-react";
+import authApi from "../../utils/authApi";
 import studentApi from "../../utils/studentApi";
 import ChatInterface from "../components/ChatInterface";
 import Quiz from "./Quiz";
 import CourseQuizList from "./CourseQuizList";
 import { getApiBaseUrl } from "../../utils/apiClient";
+import useLessonReporter from "../hooks/useLessonReporter";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   switch (type) {
@@ -232,8 +235,9 @@ const DocumentViewer = ({ document, content }) => {
   );
 };
 
-const VideoPlayer = ({ video, content }) => {
+const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
   const videoRef = useRef(null);
+  const retriedRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -241,56 +245,6 @@ const VideoPlayer = ({ video, content }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [videoUrl, setVideoUrl] = useState(null);
-  const baseUrl = getApiBaseUrl();
-
-  // Fetch video with credentials and create blob URL
-  useEffect(() => {
-    if (!video?.id) return;
-
-    const fetchVideo = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        // Import axios with credentials
-        const axios = (await import("axios")).default;
-
-        const response = await axios.get(
-          `${baseUrl}/videos/stream/${video.id}`,
-          {
-            responseType: "blob",
-            withCredentials: true,
-            headers: {
-              Accept: "video/*",
-            },
-          }
-        );
-
-        // Create object URL from blob
-        const url = URL.createObjectURL(response.data);
-        setVideoUrl(url);
-        setLoading(false);
-      } catch (err) {
-        console.error("Error fetching video:", err);
-        setError("Failed to load video. Please check your access permissions.");
-        setLoading(false);
-      }
-    };
-
-    fetchVideo();
-
-    // Cleanup: revoke object URL when component unmounts or video changes
-    return () => {
-      if (videoUrl) {
-        URL.revokeObjectURL(videoUrl);
-      }
-    };
-  }, [video?.id, baseUrl]);
-
-  const getVideoUrl = () => {
-    return videoUrl;
-  };
 
   // Handle missing video data
   if (!video || !video.id) {
@@ -321,7 +275,6 @@ const VideoPlayer = ({ video, content }) => {
       } else {
         videoRef.current.play();
       }
-      setIsPlaying(!isPlaying);
     }
   };
 
@@ -335,22 +288,46 @@ const VideoPlayer = ({ video, content }) => {
   const handleTimeUpdate = () => {
     if (videoRef.current) {
       setCurrentTime(videoRef.current.currentTime);
+      playbackRef.current.position = videoRef.current.currentTime;
     }
   };
 
   const handleLoadedMetadata = () => {
-    if (videoRef.current) {
-      setDuration(videoRef.current.duration);
-      setLoading(false);
-      setError(null);
+    const player = videoRef.current;
+    if (!player) return;
+    // Pick up after a reload, or from the last visit unless the video was almost finished
+    const from = playbackRef.current.position ?? startAt ?? 0;
+    if (from > 0 && from < player.duration * 0.9) {
+      player.currentTime = from;
     }
+    playbackRef.current.duration = player.duration;
+    setDuration(player.duration);
+    setLoading(false);
+    setError(null);
+  };
+
+  const handlePlayingChange = (playing) => {
+    setIsPlaying(playing);
+    playbackRef.current.playing = playing;
+    if (!playing) onPause();
+  };
+
+  const reload = async () => {
+    setError(null);
+    setLoading(true);
+    // Any API call renews an expired session, which the video address needs too
+    await authApi.getCurrentUser().catch(() => {});
+    videoRef.current?.load();
   };
 
   const handleVideoError = () => {
+    if (!retriedRef.current) {
+      retriedRef.current = true;
+      reload();
+      return;
+    }
     setLoading(false);
-    setError(
-      "Failed to load video. Please check your connection or try again later."
-    );
+    setError("Failed to load video. Please check your connection or try again later.");
   };
 
   const handleSeek = (e) => {
@@ -398,13 +375,7 @@ const VideoPlayer = ({ video, content }) => {
               </h4>
               <p className="text-gray-300 text-sm mb-4">{error}</p>
               <button
-                onClick={() => {
-                  setError(null);
-                  setLoading(true);
-                  if (videoRef.current) {
-                    videoRef.current.load();
-                  }
-                }}
+                onClick={reload}
                 className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm"
               >
                 Retry
@@ -421,13 +392,13 @@ const VideoPlayer = ({ video, content }) => {
         ) : null}
         <video
           ref={videoRef}
-          src={getVideoUrl()}
+          src={`${getApiBaseUrl()}/videos/stream/${video.id}`}
+          preload="metadata"
           className="max-w-full max-h-full"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-          onEnded={() => setIsPlaying(false)}
+          onPlay={() => handlePlayingChange(true)}
+          onPause={() => handlePlayingChange(false)}
           onError={handleVideoError}
           onLoadStart={() => setLoading(true)}
         />
@@ -540,7 +511,7 @@ const TextContent = ({ content }) => {
         <h3 className="font-semibold text-gray-900">{content.title}</h3>
       </div>
       <div className="flex-1 p-6 overflow-auto bg-white">
-        <div className="prose max-w-none">
+        <div className="prose max-w-none whitespace-pre-wrap">
           {content.textContent || (
             <p className="text-gray-500">No text content available.</p>
           )}
@@ -550,7 +521,7 @@ const TextContent = ({ content }) => {
   );
 };
 
-const SidebarSection = ({ section, selectedContent, onSelectContent }) => {
+const SidebarSection = ({ section, selectedContent, onSelectContent, isDone }) => {
   const [isOpen, setIsOpen] = useState(true);
 
   return (
@@ -585,7 +556,11 @@ const SidebarSection = ({ section, selectedContent, onSelectContent }) => {
                 : "hover:bg-gray-50 border-l-4 border-transparent"
                 }`}
             >
-              <ContentTypeIcon type={content.contentType} className="w-4 h-4" />
+              {isDone(content) ? (
+                <CheckCircle className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-label="Completed" />
+              ) : (
+                <ContentTypeIcon type={content.contentType} className="w-4 h-4 flex-shrink-0" />
+              )}
               <span
                 className={`text-sm flex-1 ${selectedContent?.id === content.id
                   ? "text-indigo-600 font-medium"
@@ -608,7 +583,70 @@ const SidebarSection = ({ section, selectedContent, onSelectContent }) => {
   );
 };
 
-const CourseViewer = ({ course: initialCourse, onBack }) => {
+const TakeQuizButton = ({ onClick }) => (
+  <button
+    onClick={onClick}
+    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+  >
+    <ClipboardCheck className="w-4 h-4" />
+    Take the course quiz
+  </button>
+);
+
+const LessonFooter = ({ content, done, next, onComplete, onNext, onTakeQuiz }) => {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const markComplete = async () => {
+    try {
+      setSaving(true);
+      setError("");
+      await onComplete();
+    } catch (err) {
+      setError(err?.message || "Could not save. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center justify-between gap-4 px-4 py-3 border-t border-gray-200 bg-white flex-shrink-0">
+      <div className="flex items-center gap-3 min-w-0 text-sm" aria-live="polite">
+        {done ? (
+          <span className="flex items-center gap-2 font-medium text-emerald-700">
+            <CheckCircle className="w-5 h-5" /> Completed
+          </span>
+        ) : content.contentType === "quiz" ? (
+          <span className="text-gray-500">Submit the quiz to complete this lesson</span>
+        ) : (
+          <button
+            onClick={markComplete}
+            disabled={saving}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg font-medium whitespace-nowrap text-emerald-700 bg-emerald-50 hover:bg-emerald-100 transition-colors disabled:opacity-60"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
+            Mark as complete
+          </button>
+        )}
+        {error && <span className="text-red-600">{error}</span>}
+      </div>
+      {next && (
+        <button
+          onClick={() => onNext(next)}
+          className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors min-w-0"
+        >
+          <span className="truncate max-w-56">Next: {next.title}</span>
+          <ArrowRight className="w-4 h-4 flex-shrink-0" />
+        </button>
+      )}
+      {!next && onTakeQuiz && <TakeQuizButton onClick={onTakeQuiz} />}
+    </div>
+  );
+};
+
+const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgressChange }) => {
+  const courseId = initialCourse.courseId || initialCourse.id;
+  const [progress, setProgress] = useState(null);
   const [courseData, setCourseData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -616,18 +654,39 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
   const [showChat, setShowChat] = useState(false);
   const [showQuizzesView, setShowQuizzesView] = useState(false);
 
+  const handleProgress = useCallback(
+    (state) => {
+      if (state.courseId !== courseId) return; // a late answer about the previous course
+      setProgress(state);
+      onProgressChange?.(state);
+    },
+    [courseId, onProgressChange]
+  );
+  const { playbackRef, report } = useLessonReporter(selectedContent, handleProgress);
+
+  const refreshProgress = useCallback(
+    () =>
+      studentApi
+        .getCourseProgress(courseId)
+        .then(handleProgress)
+        .catch((err) => console.warn("Progress not loaded:", err?.message)),
+    [courseId, handleProgress]
+  );
+
   useEffect(() => {
     const fetchCourseContent = async () => {
       try {
         setLoading(true);
+        setError(null);
         // Reset selected content when course changes
         setSelectedContent(null);
         setShowQuizzesView(false);
-        const data = await studentApi.getEnrolledCourseContent(
-          initialCourse.courseId || initialCourse.id
-        );
+        setProgress(null);
+        const [data] = await Promise.all([studentApi.getEnrolledCourseContent(courseId), refreshProgress()]);
         setCourseData(data);
-        // Don't auto-select any content - let student choose what to view
+        // Only open a lesson when asked to (Continue on the dashboard); otherwise the student chooses
+        const lessons = data.sections.flatMap((section) => section.contents);
+        setSelectedContent(lessons.find((lesson) => lesson.id === initialContentId) || null);
       } catch (err) {
         console.error("Failed to fetch course content:", err);
         setError("Failed to load course content. Please try again.");
@@ -637,11 +696,30 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
     };
 
     fetchCourseContent();
-  }, [initialCourse]);
+  }, [courseId, initialContentId, refreshProgress]);
 
   const handleSelectContent = (content) => {
     setSelectedContent(content);
     setShowQuizzesView(false);
+  };
+
+  const lessons = courseData?.sections?.flatMap((section) => section.contents) || [];
+  const isDone = (content) =>
+    content.contentType === "quiz"
+      ? Boolean(progress?.completedQuizIds.includes(content.quizId))
+      : Boolean(progress?.lessons[content.id]?.completed);
+  const nextLesson = selectedContent
+    ? lessons[lessons.findIndex((lesson) => lesson.id === selectedContent.id) + 1]
+    : null;
+  const lastOpened = lessons.find((lesson) => lesson.id === progress?.lastContentId);
+  const lessonToResume =
+    lastOpened && !isDone(lastOpened) ? lastOpened : lessons.find((lesson) => !isDone(lesson));
+
+  // Published quizzes count towards the course but are not in the lesson list
+  const onlyQuizzesLeft = progress?.status === "active" && progress.totalItems > 0 && !lessonToResume;
+  const openQuizzes = () => {
+    setSelectedContent(null);
+    setShowQuizzesView(true);
   };
 
   const renderContentViewer = () => {
@@ -650,7 +728,31 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
         <div className="h-full flex items-center justify-center bg-gray-100">
           <div className="text-center">
             <BookOpen className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500">Select a lesson to start learning</p>
+            {progress?.status === "completed" ? (
+              <p className="text-gray-700 font-medium">
+                You finished this course. Open any lesson to review it.
+              </p>
+            ) : lessonToResume ? (
+              <>
+                <p className="text-gray-500 mb-4">
+                  {lastOpened ? "Pick up where you left off" : "Ready to start?"}
+                </p>
+                <button
+                  onClick={() => handleSelectContent(lessonToResume)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+                >
+                  <Play className="w-4 h-4" />
+                  {lessonToResume.title}
+                </button>
+              </>
+            ) : onlyQuizzesLeft ? (
+              <>
+                <p className="text-gray-500 mb-4">All lessons are done. Only the quiz is left.</p>
+                <TakeQuizButton onClick={openQuizzes} />
+              </>
+            ) : (
+              <p className="text-gray-500">Select a lesson to start learning</p>
+            )}
           </div>
         </div>
       );
@@ -660,13 +762,18 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
       case "video":
         return (
           <VideoPlayer
+            key={selectedContent.id}
             video={selectedContent.video}
             content={selectedContent}
+            startAt={progress?.lessons[selectedContent.id]?.positionSeconds}
+            playbackRef={playbackRef}
+            onPause={() => report().catch(() => {})}
           />
         );
       case "document":
         return (
           <DocumentViewer
+            key={selectedContent.id}
             document={selectedContent.document}
             content={selectedContent}
           />
@@ -678,6 +785,7 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
           <div className="h-full overflow-y-auto p-4 bg-gray-50">
             <Quiz
               quizId={selectedContent.quizId}
+              onComplete={refreshProgress}
             />
           </div>
         );
@@ -735,6 +843,26 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
           <h2 className="font-bold text-gray-900 truncate">
             {courseData?.title}
           </h2>
+          {progress && progress.totalItems > 0 && (
+            <div className="flex items-center gap-3 mt-1.5">
+              <div
+                role="progressbar"
+                aria-label="Course progress"
+                aria-valuenow={Math.round(progress.progress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="w-40 h-1.5 bg-gray-200 rounded-full overflow-hidden"
+              >
+                <div
+                  className="h-full bg-emerald-600 rounded-full transition-all duration-500"
+                  style={{ width: `${progress.progress}%` }}
+                />
+              </div>
+              <span className="text-xs text-gray-500">
+                {progress.completedItems} of {progress.totalItems} done
+              </span>
+            </div>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -767,16 +895,30 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
       {/* Main Content Area */}
       <div className="flex-1 flex overflow-hidden">
         {/* Content Viewer */}
-        <div className="flex-1 overflow-hidden">
+        <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
           {showQuizzesView ? (
             <div className="h-full overflow-y-auto p-4 bg-gray-50">
               <CourseQuizList
-                courseId={courseData?.id || initialCourse?.courseId || initialCourse?.id}
+                courseId={courseId}
                 courseTitle={courseData?.title}
+                onQuizSubmitted={refreshProgress}
               />
             </div>
           ) : (
-            renderContentViewer()
+            <>
+              <div className="flex-1 min-h-0">{renderContentViewer()}</div>
+              {selectedContent && (
+                <LessonFooter
+                  key={selectedContent.id}
+                  content={selectedContent}
+                  done={isDone(selectedContent)}
+                  next={nextLesson}
+                  onComplete={() => report({ completed: true })}
+                  onNext={handleSelectContent}
+                  onTakeQuiz={onlyQuizzesLeft ? openQuizzes : undefined}
+                />
+              )}
+            </>
           )}
         </div>
 
@@ -785,12 +927,8 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
           <div className="p-4 border-b border-gray-200">
             <h3 className="font-semibold text-gray-900">Course Content</h3>
             <p className="text-sm text-gray-500 mt-1">
-              {courseData?.sections?.length || 0} sections •{" "}
-              {courseData?.sections?.reduce(
-                (acc, s) => acc + (s.contents?.length || 0),
-                0
-              ) || 0}{" "}
-              lessons
+              {courseData?.sections?.length || 0} {courseData?.sections?.length === 1 ? "section" : "sections"} •{" "}
+              {lessons.length} {lessons.length === 1 ? "lesson" : "lessons"}
             </p>
           </div>
           <div>
@@ -800,6 +938,7 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
                 section={section}
                 selectedContent={selectedContent}
                 onSelectContent={handleSelectContent}
+                isDone={isDone}
               />
             ))}
           </div>
@@ -809,7 +948,7 @@ const CourseViewer = ({ course: initialCourse, onBack }) => {
         {showChat && (
           <div className="w-96 border-l border-gray-200 flex-shrink-0 animate-in slide-in-from-right duration-300">
             <ChatInterface
-              courseId={courseData?.id || initialCourse?.courseId || initialCourse?.id}
+              courseId={courseId}
               courseName={courseData?.title}
               isOpen={showChat}
               onClose={() => setShowChat(false)}

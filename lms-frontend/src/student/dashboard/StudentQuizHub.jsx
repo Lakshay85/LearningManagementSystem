@@ -12,7 +12,7 @@ import {
 import studentApi from "../../utils/studentApi";
 import Quiz from "./Quiz";
 
-export default function StudentQuizHub() {
+export default function StudentQuizHub({ onQuizSubmitted }) {
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [selectedCourseId, setSelectedCourseId] = useState("");
   const [quizzes, setQuizzes] = useState([]);
@@ -79,6 +79,7 @@ export default function StudentQuizHub() {
         }}
         onComplete={() => {
           fetchQuizzes(selectedCourseId);
+          onQuizSubmitted?.();
         }}
       />
     );

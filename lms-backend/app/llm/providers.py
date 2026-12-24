@@ -1,4 +1,6 @@
 import json
+import os
+import threading
 import httpx
 import asyncio
 from typing import List, Dict, Any, Optional, AsyncGenerator
@@ -378,14 +380,26 @@ class NvidiaEmbeddingProvider:
 class FastEmbedEmbeddingProvider:
     provider = "fastembed"
 
+    _models: Dict[str, Any] = {}
+    _load_lock = threading.Lock()
+
     def __init__(self, config: dict = None):
-        from fastembed import TextEmbedding
         cfg = config or {}
         model_name = cfg.get("model") or getattr(settings, "EMBEDDING_MODEL", None) or "BAAI/bge-large-en-v1.5"
         self.model_name = model_name
-        self.model = TextEmbedding(model_name=self.model_name)
         self.dimensions = 1024 if "large" in self.model_name else (384 if "small" in self.model_name else 768)
-        print(f"🟢 FastEmbed Embedding Provider initialized ({self.model_name}, dim={self.dimensions})")
+        print(f"🟢 FastEmbed Embedding Provider ready ({self.model_name}, dim={self.dimensions}, loads on first use)")
+
+    @property
+    def model(self):
+        """Loaded on first use and shared. It is over 1 GB, and starting the app must not wait for it.
+        The cache is outside the temp folder, which gets cleaned and would mean downloading it again."""
+        with self._load_lock:
+            if self.model_name not in self._models:
+                from fastembed import TextEmbedding
+                cache_dir = os.getenv("FASTEMBED_CACHE_PATH") or os.path.join(os.path.expanduser("~"), ".cache", "fastembed")
+                self._models[self.model_name] = TextEmbedding(model_name=self.model_name, cache_dir=cache_dir)
+            return self._models[self.model_name]
 
     async def embed(self, text: str) -> dict:
         import asyncio

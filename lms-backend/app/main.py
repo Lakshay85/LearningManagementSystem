@@ -27,6 +27,7 @@ from app.rag import rag_router, ingest_router, rag_service
 from app.quiz.router import router as quiz_router
 from app.admin.router import router as admin_router
 from app.payments.router import router as payments_router
+from app.progress.router import router as progress_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -93,6 +94,7 @@ app.include_router(ingest_router)
 app.include_router(quiz_router)
 app.include_router(admin_router)
 app.include_router(payments_router)
+app.include_router(progress_router)
 
 @app.get("/")
 def read_root():

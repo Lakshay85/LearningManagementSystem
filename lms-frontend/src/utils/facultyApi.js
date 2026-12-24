@@ -440,6 +440,15 @@ const facultyApi = {
   // ============ Analytics ============
 
   /**
+   * Active students and learning time in this teacher's courses, for the last 30 days and the 30 before
+   */
+  getEngagement: async () => {
+    return await apiClient("/faculty/engagement", {
+      method: "GET",
+    });
+  },
+
+  /**
    * Get video analytics
    * @param {string} videoId - Video ID (optional, for specific video)
    * @param {object} params - Query parameters

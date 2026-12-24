@@ -383,6 +383,44 @@ class CourseEnrollment(Base):
     )
 
 
+class ContentProgress(Base):
+    """How far one student got in one lesson. Quizzes are tracked by QuizSubmission instead."""
+    __tablename__ = 'content_progress'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    contentId = Column(UUID(as_uuid=True), ForeignKey('course_contents.id', ondelete='CASCADE'), nullable=False)
+    positionSeconds = Column(Integer, nullable=False, default=0, server_default='0')
+    learnedSeconds = Column(Integer, nullable=False, default=0, server_default='0')
+    lastViewedAt = Column(DateTime, nullable=True)
+    completedAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint('studentId', 'contentId', name='uq_content_progress_student_content'),
+        Index('ix_content_progress_studentId_courseId', 'studentId', 'courseId'),
+        Index('ix_content_progress_contentId', 'contentId'),
+    )
+
+
+class LearningActivity(Base):
+    """Learning time per student, course and day. Feeds the activity chart, streak and faculty stats."""
+    __tablename__ = 'learning_activity'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    day = Column(Date, nullable=False)
+    seconds = Column(Integer, nullable=False, default=0, server_default='0')
+    itemsCompleted = Column(Integer, nullable=False, default=0, server_default='0')
+
+    __table_args__ = (
+        UniqueConstraint('studentId', 'courseId', 'day', name='uq_learning_activity_student_course_day'),
+        Index('ix_learning_activity_courseId_day', 'courseId', 'day'),
+    )
+
+
 class Notification(Base):
     __tablename__ = 'notifications'
 

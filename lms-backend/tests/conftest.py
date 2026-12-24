@@ -3,11 +3,15 @@ import os
 import sys
 import tempfile
 import types
+import uuid
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
+import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import text
+from jose import jwt
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
@@ -77,7 +81,13 @@ sys.modules["app.rag.service"], sys.modules["app.rag.streaming_service"] = _serv
 
 import app.models  # noqa: E402,F401  (registers users/courses so the payment FKs resolve)
 from app.database import Base, engine as app_engine, get_db  # noqa: E402
-from app.database_init import create_schema  # noqa: E402
+from app.database_init import run_migrations  # noqa: E402
+from app.auth.service import AuthService  # noqa: E402
+from app.config import settings  # noqa: E402
+from app.models.models import (  # noqa: E402
+    Admin, Course, CourseContent, CourseEnrollment, CourseSection, Document, Quiz, QuizQuestion,
+    SystemSetting, User, Video,
+)
 from app.payments.models import PaymentOrder  # noqa: E402
 
 
@@ -119,8 +129,7 @@ async def pg_session(pg_uri):
         if not _schema_ready:
             await conn.execute(text("DROP SCHEMA public CASCADE"))
             await conn.execute(text("CREATE SCHEMA public"))
-            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-            await create_schema(conn)
+            await conn.run_sync(run_migrations)
             _schema_ready = True
         else:
             tables = ", ".join(f'"{name}"' for name in Base.metadata.tables)
@@ -147,3 +156,98 @@ async def pg_session(pg_uri):
         await asyncio.wait(background, timeout=5)
     await engine.dispose()
     await app_engine.dispose()
+
+
+PASSWORD = "correct-horse"
+
+
+@pytest_asyncio.fixture
+async def world(pg_session, tmp_path, monkeypatch):
+    """Two teachers with a course each. `student` is enrolled in teacher's course, `outsider` in none."""
+    from app.main import app
+
+    hashed = AuthService.hash_password(PASSWORD)
+    async with pg_session() as s:
+        people = {}
+        for name, role in [("teacher", "faculty"), ("rival", "faculty"), ("student", "student"),
+                           ("outsider", "student"), ("admin", "admin")]:
+            people[name] = User(email=f"{name}@x.com", password=hashed, role=role, firstName=name,
+                                lastName="L", refreshToken=f"refresh-{name}")
+        s.add_all(people.values())
+        await s.flush()
+        s.add(Admin(userId=people["admin"].id, adminLevel="super"))
+
+        course = Course(title="Physics", slug="physics", status="published", visibility="public",
+                        instructorId=people["teacher"].id)
+        other = Course(title="History", slug="history", status="published", visibility="public",
+                       instructorId=people["rival"].id)
+        s.add_all([course, other])
+        await s.flush()
+        section = CourseSection(title="S1", order=1, courseId=course.id)
+        doc = Document(title="Notes", originalFilename="n.pdf", storedFilename="n.pdf", storagePath="n.pdf",
+                       mimeType="application/pdf", fileSize=3, uploaderId=people["teacher"].id)
+        video = Video(title="Lecture", originalFilename="v.mp4", storedFilename="v.mp4", storagePath="v.mp4",
+                      mimeType="video/mp4", fileSize=10, status="ready", visibility="private",
+                      uploaderId=people["teacher"].id)
+        quiz = Quiz(courseId=course.id, title="Q", status="published", passingScore=50, totalQuestions=2)
+        s.add_all([section, doc, video, quiz])
+        await s.flush()
+        easy = QuizQuestion(quizId=quiz.id, questionText="1+1?", options=["2", "3"], correctAnswer="2",
+                            order=0, points=1)
+        hard = QuizQuestion(quizId=quiz.id, questionText="6*7?", options=["42", "41"], correctAnswer="42",
+                            order=1, points=3)
+        doc_lesson = CourseContent(title="Doc", contentType="document", order=1, documentId=doc.id,
+                                   sectionId=section.id, courseId=course.id)
+        video_lesson = CourseContent(title="Vid", contentType="video", order=2, videoId=video.id,
+                                     sectionId=section.id, courseId=course.id)
+        text_lesson = CourseContent(title="Text", contentType="text", order=3, textContent="SECRET LESSON",
+                                    sectionId=section.id, courseId=course.id)
+        s.add_all([
+            easy, hard, doc_lesson, video_lesson,
+            text_lesson,
+            CourseEnrollment(courseId=course.id, studentId=people["student"].id, status="active"),
+        ])
+        await s.commit()
+        ids = {k: str(v.id) for k, v in dict(people, course=course, other=other, doc=doc, video=video,
+                                             quiz=quiz, easy=easy, hard=hard, section=section,
+                                             doc_lesson=doc_lesson, video_lesson=video_lesson,
+                                             text_lesson=text_lesson).items()}
+        roles = {k: v.role for k, v in people.items()}
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "uploads").mkdir()
+    (tmp_path / "uploads" / "n.pdf").write_bytes(b"pdf")
+    (tmp_path / "uploads" / "v.mp4").write_bytes(b"0123456789")
+    transport = httpx.ASGITransport(app=app)
+
+    def client(name=None):
+        headers = {}
+        if name:
+            token = jwt.encode({"sub": ids[name], "email": f"{name}@x.com", "role": roles[name]},
+                               settings.JWT_ACCESS_SECRET, algorithm="HS256")
+            headers["Authorization"] = f"Bearer {token}"
+        return httpx.AsyncClient(transport=transport, base_url="http://t", headers=headers)
+
+    async def call(name, method, path, **kw):
+        async with client(name) as c:
+            return await c.request(method, path, **kw)
+
+    async def update(model, key, **values):
+        async with pg_session() as s:
+            row = await s.get(model, uuid.UUID(ids[key]))
+            for k, v in values.items():
+                setattr(row, k, v)
+            await s.commit()
+
+    async def setting(key, value):
+        async with pg_session() as s:
+            await s.merge(SystemSetting(key=key, value=value))
+            await s.commit()
+
+    async def enrollment(name="student"):
+        async with pg_session() as s:
+            return (await s.execute(select(CourseEnrollment).where(
+                CourseEnrollment.studentId == uuid.UUID(ids[name])))).scalar_one()
+
+    return SimpleNamespace(ids=ids, call=call, update=update, setting=setting, enrollment=enrollment,
+                           Session=pg_session)

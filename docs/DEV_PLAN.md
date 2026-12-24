@@ -6,7 +6,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | Phase | What | Status |
 |---|---|---|
 | 1 | Security and bug fixes | Done |
-| 2 | Progress tracking and real dashboards | Planned |
+| 2 | Progress tracking and real dashboards | Done |
 | 3 | Certificates, reviews, previews, quiz upgrades | Planned |
 | 4 | Accounts and email | Planned |
 | 5 | Assignments and discussions | Planned |
@@ -43,13 +43,20 @@ Bugs
 - [x] Wrong package name in `requirements.txt`, mixed ports, lint errors, compiled files in git
 
 ## Phase 2: progress tracking and real dashboards
-- Alembic migrations, so database changes from here on are versioned
-- Per-lesson progress: videos (watched position), documents, text lessons, quizzes
-- Resume where you left off; course percentage calculated by the server, not sent by the browser
-- Student dashboard with real activity, streak and "continue learning"
-- Faculty dashboard: active students and watch time (both say "Coming soon" today)
+- [x] Alembic migrations, applied automatically when the app starts
+- [x] Per-lesson progress for videos, documents and text; quizzes count when submitted
+- [x] Resume a video where it stopped; "Continue learning" opens the right lesson
+- [x] Course percentage worked out by the server; the browser can no longer set it
+- [x] Student dashboard: learning time, streak, lessons, quiz average, course progress
+- [x] Faculty dashboard: active students and learning time, last 30 days
+- [x] Videos stream instead of downloading completely before they play
+- [x] AI search model (over 1 GB) loads on first use instead of blocking startup
+
+How completion works: a course is its lessons plus its published quizzes. A video is done at 90%, other lessons
+when marked, a quiz when submitted. A finished course stays finished if lessons are added later.
 
 ## Phase 3: certificates, reviews, previews, quiz upgrades
+- Fix dates first: some are stored in UTC and some in local time, so "5 hours ago" can mean "just now"
 - PDF certificate on completion, with a public verification page
 - Ratings and reviews from enrolled students
 - Working free lesson previews
@@ -66,7 +73,6 @@ Bugs
 
 ## Phase 6: AI for videos and study tools
 - Background worker, so uploads stop waiting for AI processing
-- Load the search model (over 1 GB) on first use instead of blocking startup
 - Video transcripts; the AI tutor answers from lectures and links to the timestamp
 - Flashcards, lesson summaries, practice questions on weak topics
 

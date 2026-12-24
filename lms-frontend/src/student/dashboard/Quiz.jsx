@@ -47,7 +47,7 @@ export default function Quiz({ quizId, onComplete, onBack }) {
       } catch (err) {
         console.error("Error loading quiz:", err);
         setError(
-          err?.response?.data?.detail || "Failed to load quiz. Please verify course enrollment."
+          err?.message || "Failed to load quiz. Please verify course enrollment."
         );
       } finally {
         setLoading(false);
@@ -125,7 +125,7 @@ export default function Quiz({ quizId, onComplete, onBack }) {
       if (onComplete) onComplete(resultData);
     } catch (err) {
       console.error("Submission failed:", err);
-      setError(err?.response?.data?.detail || "Submission failed. Please try again.");
+      setError(err?.message || "Submission failed. Please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -166,7 +166,7 @@ export default function Quiz({ quizId, onComplete, onBack }) {
               : "Recently"}
           </p>
 
-          <div className="inline-flex items-center justify-center gap-8 mt-6 p-4 px-8 rounded-2xl bg-white border border-gray-100 shadow-sm">
+          <div className="inline-flex flex-wrap max-w-full items-center justify-center gap-x-8 gap-y-4 mt-6 p-4 px-8 rounded-2xl bg-white border border-gray-100 shadow-sm">
             <div>
               <span className="block text-3xl font-black text-emerald-600">
                 {submissionResult.score}%

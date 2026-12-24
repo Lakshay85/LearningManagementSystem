@@ -12,7 +12,7 @@ import {
 import studentApi from "../../utils/studentApi";
 import Quiz from "./Quiz";
 
-export default function CourseQuizList({ courseId, courseTitle }) {
+export default function CourseQuizList({ courseId, courseTitle, onQuizSubmitted }) {
   const [quizzes, setQuizzes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,7 +46,10 @@ export default function CourseQuizList({ courseId, courseTitle }) {
           setActiveQuizId(null);
           fetchQuizzes();
         }}
-        onComplete={() => fetchQuizzes()}
+        onComplete={() => {
+          fetchQuizzes();
+          onQuizSubmitted?.();
+        }}
       />
     );
   }

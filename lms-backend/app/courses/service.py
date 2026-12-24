@@ -962,38 +962,6 @@ class CourseService:
         res = await db.execute(stmt)
         return res.scalar_one_or_none()
 
-    async def update_progress(self, db: AsyncSession, course_id: str, student_id: str, progress: float) -> CourseEnrollment:
-        try:
-            course_uuid = UUID(course_id)
-            student_uuid = UUID(student_id)
-        except ValueError:
-            raise HTTPException(status_code=404, detail="Enrollment not found")
-
-        stmt = select(CourseEnrollment).where(
-            and_(
-                CourseEnrollment.courseId == course_uuid,
-                CourseEnrollment.studentId == student_uuid,
-                CourseEnrollment.status.in_(ENROLLED_STATUSES)
-            )
-        )
-        res = await db.execute(stmt)
-        enrollment = res.scalar_one_or_none()
-
-        if not enrollment:
-            raise HTTPException(status_code=404, detail="Enrollment not found")
-
-        if enrollment.status != EnrollmentStatus.COMPLETED:  # a finished course stays finished
-            enrollment.progress = min(100.0, max(0.0, progress))
-        enrollment.lastAccessedAt = datetime.now()
-
-        if enrollment.progress >= 100.0 and not enrollment.completedAt:
-            enrollment.completedAt = datetime.now()
-            enrollment.status = EnrollmentStatus.COMPLETED
-
-        await db.commit()
-        await db.refresh(enrollment)
-        return enrollment
-
     async def get_faculty_students(self, db: AsyncSession, faculty_id: str) -> List[Dict[str, Any]]:
         stmt = (
             select(CourseEnrollment)

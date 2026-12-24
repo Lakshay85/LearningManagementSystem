@@ -15,6 +15,7 @@ function StudentDashboard() {
   const [activeView, setActiveView] = useState("dashboard");
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [selectedEnrolledCourse, setSelectedEnrolledCourse] = useState(null);
+  const [startContentId, setStartContentId] = useState(null);
   const [loadingEnrolled, setLoadingEnrolled] = useState(true);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -41,9 +42,29 @@ function StudentDashboard() {
   }, [fetchEnrolledCourses]);
 
   // Handle viewing enrolled course
-  const handleViewEnrolledCourse = useCallback((enrollment) => {
+  const handleViewEnrolledCourse = useCallback((enrollment, contentId = null) => {
     setSelectedEnrolledCourse(enrollment);
+    setStartContentId(contentId);
     setActiveView("course-viewer");
+  }, []);
+
+  const openCourse = useCallback(
+    (courseId, contentId) => {
+      const enrollment = enrolledCourses.find((item) => item.courseId === courseId);
+      handleViewEnrolledCourse(enrollment || { courseId }, contentId);
+    },
+    [enrolledCourses, handleViewEnrolledCourse]
+  );
+
+  // Keep the sidebar in step while lessons are being completed
+  const handleProgressChange = useCallback((state) => {
+    setEnrolledCourses((courses) =>
+      courses.map((item) =>
+        item.courseId === state.courseId
+          ? { ...item, progress: state.progress, status: state.status }
+          : item
+      )
+    );
   }, []);
 
   // Handle view change from sidebar
@@ -78,19 +99,28 @@ function StudentDashboard() {
       case "settings":
         return <StudentSetting />;
       case "quiz":
-        return <StudentQuizHub />;
+        return <StudentQuizHub onQuizSubmitted={fetchEnrolledCourses} />;
       case "course-viewer":
         return selectedEnrolledCourse ? (
           <CourseViewer
             course={selectedEnrolledCourse}
+            initialContentId={startContentId}
             onBack={handleBackFromCourseViewer}
+            onProgressChange={handleProgressChange}
           />
         ) : (
           <AvailableCourses onEnrollSuccess={handleEnrollSuccess} />
         );
       case "dashboard":
       default:
-        return <MainSection onToggleNotifications={() => setShowNotifications(true)} />;
+        return (
+          <MainSection
+            onToggleNotifications={() => setShowNotifications(true)}
+            onContinue={openCourse}
+            onOpenCourse={openCourse}
+            onBrowseCourses={() => setActiveView("courses")}
+          />
+        );
     }
   };
 

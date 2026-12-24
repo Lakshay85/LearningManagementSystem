@@ -128,21 +128,6 @@ const studentApi = {
   },
 
   /**
-   * Track video progress
-   * @param {string} videoId - Video ID
-   * @param {object} progressData - Progress data
-   * @param {number} progressData.watchedDuration - Duration watched in seconds
-   * @param {number} progressData.totalDuration - Total video duration
-   * @returns {Promise} - Updated progress
-   */
-  updateVideoProgress: async (videoId, progressData) => {
-    return await apiClient(`/videos/${videoId}/progress`, {
-      method: "POST",
-      data: progressData,
-    });
-  },
-
-  /**
    * Get student's watch history
    * @param {object} params - Query parameters
    * @returns {Promise} - List of watched videos
@@ -151,16 +136,6 @@ const studentApi = {
     return await apiClient("/students/watch-history", {
       method: "GET",
       params,
-    });
-  },
-
-  /**
-   * Get student's learning progress
-   * @returns {Promise} - Learning progress statistics
-   */
-  getLearningProgress: async () => {
-    return await apiClient("/students/progress", {
-      method: "GET",
     });
   },
 
@@ -281,15 +256,25 @@ const studentApi = {
   },
 
   /**
-   * Update course progress
+   * Get progress in a course: percentage, finished lessons and where to resume
    * @param {string} courseId - Course ID
-   * @param {number} progress - Progress percentage (0-100)
-   * @returns {Promise} - Updated enrollment
    */
-  updateCourseProgress: async (courseId, progress) => {
+  getCourseProgress: async (courseId) => {
     return await apiClient(`/courses/${courseId}/progress`, {
-      method: "PATCH",
-      data: { progress },
+      method: "GET",
+    });
+  },
+
+  /**
+   * Report that a lesson was opened, watched or finished
+   * @param {string} contentId - Course content ID
+   * @param {object} report - { positionSeconds, durationSeconds, learnedSeconds, completed }
+   * @returns {Promise} - The course's new progress
+   */
+  reportLesson: async (contentId, report = {}) => {
+    return await apiClient(`/courses/content/${contentId}/progress`, {
+      method: "PUT",
+      data: report,
     });
   },
 

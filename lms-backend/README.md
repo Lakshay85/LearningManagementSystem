@@ -90,6 +90,16 @@ python -m uvicorn app.main:app --port 8000 --reload
 
 ---
 
+## Database changes
+
+The app applies new migrations from `migrations/versions` when it starts. After changing a model:
+```bash
+python -m alembic revision --autogenerate -m "what changed"
+```
+Check the generated file before starting the app.
+
+---
+
 ## Testing
 
 The end-to-end tests need a throwaway PostgreSQL. They wipe it, so its name must end in `_test`:

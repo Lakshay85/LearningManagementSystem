@@ -18,6 +18,7 @@ from app.quiz.schemas import (
 )
 from app.quiz.ai_generator import quiz_ai_generator
 from app.llm.providers import UsageTracker, TokenUsage
+from app.progress.service import record_quiz_submission
 
 logger = logging.getLogger(__name__)
 
@@ -466,6 +467,7 @@ class QuizService:
             await db.rollback()
             raise HTTPException(status_code=400, detail="You have already submitted this quiz")
         await db.refresh(submission)
+        await record_quiz_submission(db, quiz.courseId, student_uuid)
 
         return {
             "id": str(submission.id),

@@ -221,13 +221,35 @@ POST /courses/:courseId/enroll
 
 ---
 
-### Update Progress (Student)
+### Report Lesson Progress (Student)
 ```
-PATCH /courses/:courseId/progress
+PUT /courses/content/:contentId/progress
 ```
+Send it when a lesson opens (empty body), about every 15 seconds while it is being watched or read, and when it is
+marked as done. The server decides what counts as finished and limits the time it credits.
+
 **Headers:**
 `Authorization: Bearer <accessToken>`
-**Body:** `{"progress": 50}`
+**Body (all optional):** `{"positionSeconds": 95, "durationSeconds": 300, "learnedSeconds": 15, "completed": false}`
+
+**Response:** the course progress, same as below.
+
+### Get Course Progress (Student)
+```
+GET /courses/:courseId/progress
+```
+Returns `progress` (percent), `status`, `completedItems`, `totalItems`, `lessons`, `completedQuizIds` and `lastContentId`.
+
+### Student Dashboard
+```
+GET /students/dashboard
+```
+
+### Student Engagement (Faculty)
+```
+GET /faculty/engagement
+```
+Active students and learning time in your courses for the last 30 days and the 30 days before.
 
 ---
 

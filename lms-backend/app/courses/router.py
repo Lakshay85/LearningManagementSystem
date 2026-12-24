@@ -114,7 +114,7 @@ async def get_my_stats(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(require_faculty)
 ):
-    return await course_service.getMyStats(db, current_user["userId"])
+    return await course_service.get_my_stats(db, current_user["userId"])
 
 
 @router.get("/{id}", status_code=status.HTTP_200_OK)
@@ -123,8 +123,11 @@ async def get_course(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    # Returns course details with authorization verification
-    return await course_service.get_course_by_id(db, id, current_user["userId"] if current_user["role"] in ["faculty", "teacher"] else None)
+    if current_user["role"] in ["faculty", "teacher"]:
+        return await course_service.get_course_by_id(db, id, current_user["userId"])
+    if current_user["role"] == "admin" or await course_service.is_enrolled(db, id, current_user["userId"]):
+        return await course_service.get_course_by_id(db, id)
+    return await course_service.get_public_course_by_id(db, id)
 
 
 @router.patch("/{id}", status_code=status.HTTP_200_OK)
@@ -267,7 +270,9 @@ async def download_document(
 ):
     from fastapi.responses import RedirectResponse
 
-    document, file_path = await course_service.get_document_for_download(db, documentId, current_user["userId"])
+    document, file_path = await course_service.get_document_for_download(
+        db, documentId, current_user["userId"], current_user["role"]
+    )
 
     # If the document has a CDN URL (ImageKit), redirect to it
     if document.cdnUrl:
@@ -292,7 +297,9 @@ async def preview_document(
 ):
     from fastapi.responses import RedirectResponse
 
-    document, file_path = await course_service.get_document_for_download(db, documentId, current_user["userId"])
+    document, file_path = await course_service.get_document_for_download(
+        db, documentId, current_user["userId"], current_user["role"]
+    )
     
     # If the document has a CDN URL (ImageKit), redirect to it
     if document.cdnUrl:

@@ -28,6 +28,7 @@ import studentApi from "../../utils/studentApi";
 import ChatInterface from "../components/ChatInterface";
 import Quiz from "./Quiz";
 import CourseQuizList from "./CourseQuizList";
+import { getApiBaseUrl } from "../../utils/apiClient";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   switch (type) {
@@ -47,7 +48,7 @@ const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
 const DocumentViewer = ({ document, content }) => {
   const [loading, setLoading] = useState(true);
   const [viewerFailed, setViewerFailed] = useState(false);
-  const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+  const baseUrl = getApiBaseUrl();
 
   const getDocumentUrl = () => {
     if (document?.id) {
@@ -241,7 +242,7 @@ const VideoPlayer = ({ video, content }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [videoUrl, setVideoUrl] = useState(null);
-  const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+  const baseUrl = getApiBaseUrl();
 
   // Fetch video with credentials and create blob URL
   useEffect(() => {

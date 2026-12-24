@@ -63,7 +63,7 @@ lms-backend/
 ### 2. Configure Environment
 Create a `.env` file in the root of `lms-backend/` based on `.env.example`:
 ```env
-PORT=3000
+PORT=8000
 DATABASE_HOST=localhost
 DATABASE_PORT=5432
 DATABASE_USER=postgres
@@ -85,12 +85,18 @@ EMBEDDING_DIMENSIONS=1024
 pip install -r requirements.txt
 
 # Start FastAPI development server
-python -m uvicorn app.main:app --port 3000 --reload
+python -m uvicorn app.main:app --port 8000 --reload
 ```
 
 ---
 
 ## Testing
+
+The end-to-end tests need a throwaway PostgreSQL. They wipe it, so its name must end in `_test`:
+```bash
+docker run -d --rm --name lms-test-postgres --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=test -e POSTGRES_DB=lms_test -p 127.0.0.1:55432:5432 pgvector/pgvector:pg16
+```
+Set `TEST_DATABASE_URL=postgresql://postgres:test@127.0.0.1:55432/lms_test`. Without it those tests are skipped.
 
 Run tests with `pytest` inside the `lms-backend` directory:
 ```bash

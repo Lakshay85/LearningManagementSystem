@@ -8,6 +8,7 @@ from fastapi import HTTPException, status
 
 from app.models.models import Video, CourseContent, CourseEnrollment, User
 from app.models.enums import VideoStatus, VideoVisibility, VideoCategory, EnrollmentStatus
+from app.courses.access import can_open_attachment
 from app.storage.service import storage_service
 from app.messaging.service import messaging_service
 from app.messaging.events import VideoUploadedEvent
@@ -111,7 +112,9 @@ class VideoService:
             
             raise HTTPException(status_code=400, detail=f"Failed to upload video: {str(e)}")
 
-    async def get_video_by_id(self, db: AsyncSession, id: str, user_id: Optional[str] = None) -> Video:
+    async def get_video_by_id(
+        self, db: AsyncSession, id: str, user_id: Optional[str] = None, role: Optional[str] = None
+    ) -> Video:
         try:
             video_uuid = UUID(id)
         except ValueError:
@@ -130,25 +133,8 @@ class VideoService:
         if is_owner or is_public:
             return video
 
-        # Check enrollment for private videos
-        if video.visibility == VideoVisibility.PRIVATE and user_id:
-            # Check if this video is part of any course content
-            content_stmt = select(CourseContent).where(CourseContent.videoId == video_uuid).limit(1)
-            content_res = await db.execute(content_stmt)
-            content = content_res.scalar_one_or_none()
-
-            if content:
-                # Check active student enrollment
-                enroll_stmt = select(CourseEnrollment).where(
-                    and_(
-                        CourseEnrollment.courseId == content.courseId,
-                        CourseEnrollment.studentId == UUID(user_id),
-                        CourseEnrollment.status == EnrollmentStatus.ACTIVE
-                    )
-                ).limit(1)
-                enroll_res = await db.execute(enroll_stmt)
-                if enroll_res.scalar_one_or_none():
-                    return video
+        if user_id and await can_open_attachment(db, user_id, role, video_id=video_uuid):
+            return video
 
         raise HTTPException(status_code=403, detail="You do not have access to this video")
 

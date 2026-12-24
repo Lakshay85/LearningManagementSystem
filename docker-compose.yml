@@ -39,8 +39,8 @@ services:
       DATABASE_USER: postgres
       DATABASE_PASSWORD: root
       DATABASE_NAME: lms
-      JWT_ACCESS_SECRET: your-super-secret-jwt-key-change-in-production
-      JWT_REFRESH_SECRET: your-super-secret-refresh-key-change-in-production
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}  # set both in a .env file next to this one
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
     ports:
       - '3000:3000'
     depends_on:

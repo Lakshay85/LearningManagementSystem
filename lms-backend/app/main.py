@@ -2,6 +2,7 @@ import sys
 import uvicorn
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.encoders import ENCODERS_BY_TYPE
 from fastapi.middleware.cors import CORSMiddleware
 
 # Ensure UTF-8 stdout/stderr on Windows
@@ -26,6 +27,20 @@ from app.rag import rag_router, ingest_router, rag_service
 from app.quiz.router import router as quiz_router
 from app.admin.router import router as admin_router
 from app.payments.router import router as payments_router
+from app.models.models import User
+
+def public_user(user: User) -> dict:
+    return {
+        "id": str(user.id),
+        "firstName": user.firstName,
+        "lastName": user.lastName,
+        "profilePicture": user.profilePicture,
+        "bio": user.bio,
+    }
+
+# Courses and videos are returned as database objects with their instructor attached. Without this,
+# FastAPI serialises every column of that user, password hash and session token included.
+ENCODERS_BY_TYPE[User] = public_user
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

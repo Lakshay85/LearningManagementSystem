@@ -15,7 +15,7 @@ class UpdateQuizSchema(BaseModel):
     description: Optional[str] = None
     timeLimitMinutes: Optional[int] = None
     passingScore: Optional[int] = Field(None, ge=0, le=100)
-    status: Optional[str] = None
+    status: Optional[str] = Field(None, pattern="^(draft|published|archived)$")
 
 class GenerateQuizSchema(BaseModel):
     courseId: str

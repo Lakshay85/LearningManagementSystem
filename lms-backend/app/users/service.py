@@ -1,44 +1,15 @@
 from datetime import datetime, timedelta
 from typing import Optional, Dict, Any, List
 from uuid import UUID
-from sqlalchemy import select, delete, and_, or_, desc, asc, func
+from sqlalchemy import select, and_, or_, desc, asc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
-from app.models.models import User, Student, Video, Document
+from app.models.models import User, Video, Document
 from app.models.enums import VideoStatus
 from app.storage.service import storage_service
 
 class UserService:
-    async def get_all_users(self, db: AsyncSession) -> Dict[str, Any]:
-        result = await db.execute(
-            select(User)
-            .order_by(desc(User.createdAt))
-        )
-        users = result.scalars().all()
-        
-        users_list = []
-        for u in users:
-            users_list.append({
-                "id": str(u.id),
-                "email": u.email,
-                "firstName": u.firstName,
-                "lastName": u.lastName,
-                "role": u.role,
-                "phoneNumber": u.phoneNumber,
-                "isActive": u.isActive,
-                "status": u.status,
-                "subscriptionType": u.subscriptionType,
-                "subscriptionStatus": u.subscriptionStatus,
-                "createdAt": u.createdAt
-            })
-            
-        return {
-            "message": "Users fetched successfully",
-            "count": len(users_list),
-            "users": users_list
-        }
-
     async def upload_profile_picture(
         self, 
         db: AsyncSession, 
@@ -75,37 +46,6 @@ class UserService:
         return {
             "message": "Profile picture updated successfully",
             "profilePicture": public_url
-        }
-
-    async def delete_user(self, db: AsyncSession, user_id: str) -> Dict[str, str]:
-        try:
-            user_uuid = UUID(user_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid user ID")
-
-        user = await db.get(User, user_uuid)
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        await db.delete(user)
-        await db.commit()
-
-        return {
-            "message": "User deleted successfully",
-            "userId": user_id
-        }
-
-    async def delete_all_users(self, db: AsyncSession) -> Dict[str, Any]:
-        # Delete students first due to foreign keys
-        await db.execute(delete(Student))
-        
-        # Delete users
-        result = await db.execute(delete(User))
-        await db.commit()
-
-        return {
-            "message": "All users deleted successfully",
-            "deletedCount": result.rowcount
         }
 
     async def get_all_content(

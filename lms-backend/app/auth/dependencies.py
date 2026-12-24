@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.models.models import Admin
+from app.models.models import Admin, User
 
 # Extractor functions
 def extract_access_token(request: Request) -> Optional[str]:
@@ -27,6 +27,19 @@ def extract_refresh_token(request: Request, body_data: Optional[dict] = None) ->
     # Try cookies next
     return request.cookies.get("refreshToken")
 
+async def load_active_user(db: AsyncSession, user_id: Optional[str]) -> Optional[dict]:
+    """The signed-in user as the database knows them now, so a deactivated account or a changed
+    role takes effect at once instead of when the token expires."""
+    try:
+        user_uuid = UUID(str(user_id))
+    except ValueError:
+        return None
+    row = (await db.execute(
+        select(User.email, User.role).where(User.id == user_uuid, User.isActive.is_(True))
+    )).first()
+    await db.commit()  # give the connection back: streaming responses keep this session for minutes
+    return {"userId": str(user_uuid), "email": row.email, "role": row.role} if row else None
+
 async def get_current_user(
     request: Request,
     db: AsyncSession = Depends(get_db)
@@ -44,27 +57,21 @@ async def get_current_user(
             settings.JWT_ACCESS_SECRET,
             algorithms=["HS256"]
         )
-        user_id = payload.get("sub")
-        email = payload.get("email")
-        role = payload.get("role")
-        
-        print(f"DEBUG JWT: email={email}, sub={user_id}, role={role}")
-        
-        if not user_id:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found or inactive"
-            )
-            
-        return {"userId": user_id, "email": email, "role": role}
-    except JWTError as e:
-        print(f"DEBUG JWT ERROR: {str(e)}")
+    except JWTError:
+        payload = {}
+
+    user = await load_active_user(db, payload.get("sub"))
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found or inactive"
         )
+    return user
 
-async def get_current_user_optional(request: Request) -> Optional[dict]:
+async def get_current_user_optional(
+    request: Request,
+    db: AsyncSession = Depends(get_db)
+) -> Optional[dict]:
     token = extract_access_token(request)
     if not token:
         return None
@@ -74,22 +81,15 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
             settings.JWT_ACCESS_SECRET,
             algorithms=["HS256"]
         )
-        user_id = payload.get("sub")
-        email = payload.get("email")
-        role = payload.get("role")
-        
-        if user_id:
-            return {"userId": user_id, "email": email, "role": role}
     except JWTError:
-        pass
-    return None
+        return None
+    return await load_active_user(db, payload.get("sub"))
 
 class RoleChecker:
     def __init__(self, allowed_roles: List[str]):
         self.allowed_roles = allowed_roles
 
     def __call__(self, current_user: dict = Depends(get_current_user)) -> dict:
-        print(f"DEBUG ROLECHECKER: user_role={current_user.get('role')}, allowed={self.allowed_roles}")
         if current_user["role"] not in self.allowed_roles:
             roles_str = ", ".join(self.allowed_roles)
             raise HTTPException(

@@ -18,17 +18,10 @@ from app.models.enums import (
 )
 from app.auth.service import AuthService
 from app.admin.schemas import CreateUserSchema
+from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, default_llm_limits
+from app.rag.service import rag_service
 
 logger = logging.getLogger(__name__)
-
-DEFAULT_SYSTEM_SETTINGS = {
-    "platformName": {"value": "Antigravity LMS", "description": "Platform brand name"},
-    "allowRegistrations": {"value": True, "description": "Allow public self-registration"},
-    "enableQuizAI": {"value": True, "description": "Enable AI-powered quiz question generation"},
-    "enableStudentRAG": {"value": True, "description": "Enable student AI chat with course materials"},
-    "defaultDailyLLMLimit": {"value": 50, "description": "Default daily LLM calls quota for new users (0=unlimited)"},
-    "defaultMonthlyLLMLimit": {"value": 500, "description": "Default monthly LLM calls quota for new users (0=unlimited)"}
-}
 
 class AdminService:
     # -------------------------------------------------------------
@@ -191,6 +184,8 @@ class AdminService:
                 conditions.append(User.isActive == True)
             elif status_filter == "inactive":
                 conditions.append(User.isActive == False)
+            elif status_filter == "pending":
+                conditions.append(User.status == UserStatus.PENDING)
 
         if conditions:
             query = query.where(and_(*conditions))
@@ -351,7 +346,8 @@ class AdminService:
             role=dto.role,
             phoneNumber=dto.phoneNumber,
             isActive=True,
-            status=UserStatus.ACTIVE
+            status=UserStatus.ACTIVE,
+            **await default_llm_limits(db)
         )
         db.add(user)
         await db.flush()
@@ -758,6 +754,7 @@ class AdminService:
         title = doc.title
         await db.delete(doc)
         await db.commit()
+        await rag_service.delete_lms_document(str(did))
 
         await self.log_action(
             db=db,

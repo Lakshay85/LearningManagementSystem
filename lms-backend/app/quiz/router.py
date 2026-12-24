@@ -3,7 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
+from app.admin.settings_store import require_setting
 from app.auth.dependencies import get_current_user, RoleChecker
+from app.courses.access import require_course_manager, require_course_member
 from app.models.enums import QuizStatus
 from app.quiz.schemas import (
     CreateQuizSchema, UpdateQuizSchema, GenerateQuizSchema,
@@ -15,6 +17,23 @@ router = APIRouter(prefix="/quizzes", tags=["Quizzes"])
 
 require_faculty_or_admin = RoleChecker(["faculty", "teacher", "admin"])
 
+async def require_quiz_manager(
+    quizId: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_faculty_or_admin)
+) -> dict:
+    quiz = await quiz_service.get_quiz(db, quizId)
+    await require_course_manager(db, quiz.courseId, current_user)
+    return current_user
+
+async def require_question_manager(
+    questionId: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_faculty_or_admin)
+) -> dict:
+    question = await quiz_service.get_question(db, questionId)
+    return await require_quiz_manager(str(question.quizId), db, current_user)
+
 # ==================== Faculty Endpoints ====================
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -24,6 +43,7 @@ async def create_quiz(
     current_user: dict = Depends(require_faculty_or_admin)
 ):
     """Create a new draft quiz (Faculty)."""
+    await require_course_manager(db, dto.courseId, current_user)
     quiz = await quiz_service.create_quiz(db, current_user["userId"], dto)
     return {
         "success": True,
@@ -38,6 +58,8 @@ async def generate_quiz(
     current_user: dict = Depends(require_faculty_or_admin)
 ):
     """Generate a quiz with AI from course documents (Faculty)."""
+    await require_course_manager(db, dto.courseId, current_user)
+    await require_setting(db, "enableQuizAI", "AI quiz generation is turned off by the administrator")
     quiz = await quiz_service.generate_quiz_with_ai(db, current_user["userId"], dto)
     return {
         "success": True,
@@ -53,6 +75,7 @@ async def get_course_quizzes(
     current_user: dict = Depends(require_faculty_or_admin)
 ):
     """List all quizzes for a course (Faculty)."""
+    await require_course_manager(db, courseId, current_user)
     quizzes = await quiz_service.get_course_quizzes(db, courseId, status_filter=status)
     return {
         "success": True,
@@ -63,7 +86,7 @@ async def get_course_quizzes(
 async def get_quiz(
     quizId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Get full quiz with questions, correct answers, and explanations (Faculty)."""
     quiz = await quiz_service.get_quiz(db, quizId)
@@ -77,7 +100,7 @@ async def update_quiz(
     quizId: str,
     dto: UpdateQuizSchema,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Update quiz metadata (Faculty)."""
     quiz = await quiz_service.update_quiz(db, quizId, dto)
@@ -91,7 +114,7 @@ async def update_quiz(
 async def publish_quiz(
     quizId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Publish a quiz to students (Faculty)."""
     quiz = await quiz_service.publish_quiz(db, quizId)
@@ -105,7 +128,7 @@ async def publish_quiz(
 async def archive_quiz(
     quizId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Archive a quiz (Faculty)."""
     quiz = await quiz_service.archive_quiz(db, quizId)
@@ -119,7 +142,7 @@ async def archive_quiz(
 async def delete_quiz(
     quizId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Delete a quiz (Faculty)."""
     await quiz_service.delete_quiz(db, quizId)
@@ -133,7 +156,7 @@ async def add_question(
     quizId: str,
     dto: CreateQuestionSchema,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """Add a question to a quiz (Faculty)."""
     question = await quiz_service.add_question(db, quizId, dto)
@@ -148,7 +171,7 @@ async def update_question(
     questionId: str,
     dto: UpdateQuestionSchema,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_question_manager)
 ):
     """Update a quiz question (Faculty)."""
     question = await quiz_service.update_question(db, questionId, dto)
@@ -162,7 +185,7 @@ async def update_question(
 async def delete_question(
     questionId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_question_manager)
 ):
     """Delete a question from a quiz (Faculty)."""
     await quiz_service.delete_question(db, questionId)
@@ -175,7 +198,7 @@ async def delete_question(
 async def get_quiz_submissions(
     quizId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(require_faculty_or_admin)
+    current_user: dict = Depends(require_quiz_manager)
 ):
     """View all student submissions and results for a quiz (Faculty)."""
     submissions = await quiz_service.get_quiz_submissions(db, quizId)
@@ -193,6 +216,7 @@ async def get_course_published_quizzes(
     current_user: dict = Depends(get_current_user)
 ):
     """List published quizzes for an enrolled course (Student)."""
+    await require_course_member(db, courseId, current_user)
     quizzes = await quiz_service.get_course_quizzes(
         db, courseId, status_filter=QuizStatus.PUBLISHED.value
     )

@@ -3,13 +3,19 @@ import json
 import uuid
 import time
 import asyncio
-from fastapi import APIRouter, Request, Response, UploadFile, File, Form, Body, HTTPException, status
+from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
 from fastapi.responses import StreamingResponse
-from typing import Optional, List, Dict, Any
+from sqlalchemy.ext.asyncio import AsyncSession
+from typing import Optional
 
+from app.auth.dependencies import RoleChecker
+from app.courses.access import require_course_manager
+from app.database import get_db
 from app.ingestion.queue_service import ingestion_queue_service, IngestionStatus, IngestionStage
 
-router = APIRouter(prefix="/ingest", tags=["Ingestion"])
+require_faculty_or_admin = RoleChecker(["faculty", "teacher", "admin"])
+
+router = APIRouter(prefix="/ingest", tags=["Ingestion"], dependencies=[Depends(require_faculty_or_admin)])
 
 UPLOADS_DIR = os.path.join(os.getcwd(), "uploads", "documents")
 os.makedirs(UPLOADS_DIR, exist_ok=True)
@@ -27,12 +33,11 @@ async def upload_document(
     courseId: str = Form(...),
     title: Optional[str] = Form(None),
     chunkSize: Optional[str] = Form(None),
-    chunkOverlap: Optional[str] = Form(None)
+    chunkOverlap: Optional[str] = Form(None),
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(require_faculty_or_admin)
 ):
-    if not file:
-        raise HTTPException(status_code=400, detail="No file provided")
-    if not courseId:
-        raise HTTPException(status_code=400, detail="courseId is required")
+    await require_course_manager(db, courseId, current_user)
 
     if not ingestion_queue_service.is_queue_enabled():
         raise HTTPException(status_code=503, detail="Ingestion queue not available.")
@@ -66,7 +71,7 @@ async def upload_document(
         "filePath": file_path,
         "fileName": file.filename,
         "courseId": courseId,
-        "userId": "system",
+        "userId": current_user["userId"],
         "metadata": {
             "title": title or file.filename,
             "chunkSize": int(chunkSize) if chunkSize else int(os.getenv("CHUNK_SIZE", "1000")),
@@ -114,21 +119,6 @@ async def stream_progress(taskId: str):
                 await asyncio.sleep(1.0)
 
     return StreamingResponse(progress_generator(), media_type="text/event-stream")
-
-@router.post("/batch", status_code=201)
-async def batch_ingest(documents: List[dict] = Body(..., embed=True)):
-    if not ingestion_queue_service.is_queue_enabled():
-        raise HTTPException(status_code=503, detail="Ingestion queue not available.")
-
-    task_ids = []
-    for doc in documents:
-        task_id = await ingestion_queue_service.add_to_queue(doc)
-        task_ids.append(task_id)
-
-    return {
-        "taskIds": task_ids,
-        "message": f"{len(documents)} documents queued for ingestion"
-    }
 
 @router.get("/queue/enabled")
 async def is_queue_enabled():

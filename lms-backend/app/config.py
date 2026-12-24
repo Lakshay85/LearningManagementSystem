@@ -99,5 +99,15 @@ class Settings(BaseSettings):
         extra="ignore"
     )
 
+    def check_production_secrets(self) -> None:
+        """Anyone can read the example secrets in the repository and forge a sign-in with them."""
+        if self.NODE_ENV != "production":
+            return
+        for name in ("JWT_ACCESS_SECRET", "JWT_REFRESH_SECRET"):
+            value = getattr(self, name)
+            if len(value) < 32 or "change-in-production" in value:
+                raise RuntimeError(f"Set {name} to a random value of at least 32 characters before running in production")
+
 settings = Settings()
+settings.check_production_secrets()
 

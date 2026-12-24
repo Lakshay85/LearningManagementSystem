@@ -212,6 +212,12 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
         </div>
       </div>
 
+      {error && (
+        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-700">
+          {error}
+        </div>
+      )}
+
       {/* Course Selection & Filter Toolbar */}
       <div className="p-5 rounded-3xl bg-white border border-gray-100 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">

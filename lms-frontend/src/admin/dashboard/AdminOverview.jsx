@@ -18,7 +18,7 @@ import {
   Activity,
 } from "lucide-react";
 
-const AdminOverview = ({ setActiveTab, onSelectUser }) => {
+const AdminOverview = ({ setActiveTab }) => {
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

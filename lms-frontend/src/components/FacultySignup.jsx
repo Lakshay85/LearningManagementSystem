@@ -16,6 +16,7 @@ const FacultySignup = () => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [pendingMessage, setPendingMessage] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -45,12 +46,17 @@ const FacultySignup = () => {
     setError("");
 
     try {
-      await authAPI.facultySignup({
+      const result = await authAPI.facultySignup({
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
         password: formData.password,
       });
+
+      if (result?.pendingApproval) {
+        setPendingMessage(result.message);
+        return;
+      }
 
       // Refresh user state from the auth context
       await refreshUser();
@@ -161,7 +167,16 @@ const FacultySignup = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-5">
+              {pendingMessage && (
+                <div role="status" className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-5 py-4 rounded-2xl text-sm">
+                  <p>{pendingMessage}</p>
+                  <Link to="/login" className="inline-block mt-3 font-bold underline">
+                    Go to sign in
+                  </Link>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-5" hidden={Boolean(pendingMessage)}>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1">
                     <label

@@ -15,6 +15,8 @@ import {
   Video,
   GripVertical,
   ArrowLeft,
+  CreditCard,
+  Sparkles,
 } from "lucide-react";
 import facultyApi from "../../utils/facultyApi";
 import CustomSelect from "../../components/common/CustomSelect";
@@ -80,6 +82,9 @@ const COURSE_LEVELS = [
   { value: "all_levels", label: "All Levels" },
 ];
 
+// Payments (Razorpay) only accept rupees
+const CURRENCY = "INR";
+
 // Format file size for display
 const formatFileSize = (bytes) => {
   if (bytes === 0) return "0 Bytes";
@@ -120,6 +125,9 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
     level: "beginner",
     language: "en",
     visibility: "public",
+    isFree: true,
+    price: "",
+    discountPrice: "",
   });
 
   // Sections state
@@ -158,6 +166,15 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
         level: editingCourse.level || "beginner",
         language: editingCourse.language || "en",
         visibility: editingCourse.visibility || "private",
+        isFree:
+          editingCourse.isFree !== undefined && editingCourse.isFree !== null
+            ? editingCourse.isFree
+            : true,
+        price: editingCourse.price != null ? String(editingCourse.price) : "",
+        discountPrice:
+          editingCourse.discountPrice != null
+            ? String(editingCourse.discountPrice)
+            : "",
       });
       // Load sections if available
       if (editingCourse.sections) {
@@ -188,6 +205,25 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
       errors.description = `Description must be less than ${MAX_DESCRIPTION_LENGTH} characters`;
     }
 
+    // Validate pricing
+    if (!courseData.isFree) {
+      const priceNum = parseFloat(courseData.price);
+      if (!courseData.price || isNaN(priceNum) || priceNum <= 0) {
+        errors.price = "A valid price greater than 0 is required for paid courses";
+      } else if (priceNum < 1) {
+        errors.price = "Minimum price is 1.00";
+      }
+
+      if (courseData.discountPrice) {
+        const discountNum = parseFloat(courseData.discountPrice);
+        if (isNaN(discountNum) || discountNum < 0) {
+          errors.discountPrice = "Discount price cannot be negative";
+        } else if (discountNum >= priceNum) {
+          errors.discountPrice = "Discount price must be less than regular price";
+        }
+      }
+    }
+
     setValidationErrors(errors);
     return Object.keys(errors).length === 0;
   }, [courseData]);
@@ -197,6 +233,20 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
     const { name, value } = e.target;
     setCourseData((prev) => ({ ...prev, [name]: value }));
     setValidationErrors((prev) => ({ ...prev, [name]: undefined }));
+  }, []);
+
+  // Handle pricing toggle change
+  const handlePricingTypeChange = useCallback((isFree) => {
+    setCourseData((prev) => ({
+      ...prev,
+      isFree,
+      ...(isFree ? { price: "", discountPrice: "" } : {}),
+    }));
+    setValidationErrors((prev) => ({
+      ...prev,
+      price: undefined,
+      discountPrice: undefined,
+    }));
   }, []);
 
   // Add new section
@@ -370,6 +420,13 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
         level: courseData.level,
         language: courseData.language,
         visibility: courseData.visibility,
+        isFree: courseData.isFree,
+        price: courseData.isFree ? null : parseFloat(courseData.price),
+        discountPrice:
+          courseData.isFree || !courseData.discountPrice
+            ? null
+            : parseFloat(courseData.discountPrice),
+        currency: CURRENCY,
       };
 
       let course;
@@ -713,6 +770,9 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
       level: "beginner",
       language: "en",
       visibility: "private",
+      isFree: true,
+      price: "",
+      discountPrice: "",
     });
     setSections([]);
     setExpandedSections({});
@@ -915,6 +975,189 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                 ]}
               />
             </div>
+          </div>
+        </div>
+
+        {/* Pricing & Enrollment */}
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
+          <div className="flex items-center gap-2 mb-4">
+            <CreditCard className="w-5 h-5 text-indigo-600" />
+            <h2 className="text-lg font-semibold text-gray-900">
+              Pricing & Enrollment
+            </h2>
+          </div>
+
+          <div className="space-y-4">
+            {/* Free vs Paid Option Cards */}
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Course Access Model
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <button
+                  type="button"
+                  onClick={() => handlePricingTypeChange(true)}
+                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                    courseData.isFree
+                      ? "border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/20"
+                      : "border-gray-200 hover:border-gray-300 bg-white"
+                  }`}
+                >
+                  <div
+                    className={`p-2 rounded-lg ${
+                      courseData.isFree
+                        ? "bg-emerald-500 text-white"
+                        : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    <BookOpen className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-gray-900 flex items-center gap-2">
+                      Free Course
+                      {courseData.isFree && (
+                        <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Students can freely enroll and access all course materials without payment.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handlePricingTypeChange(false)}
+                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
+                    !courseData.isFree
+                      ? "border-indigo-500 bg-indigo-50/50 ring-2 ring-indigo-500/20"
+                      : "border-gray-200 hover:border-gray-300 bg-white"
+                  }`}
+                >
+                  <div
+                    className={`p-2 rounded-lg ${
+                      !courseData.isFree
+                        ? "bg-indigo-600 text-white"
+                        : "bg-gray-100 text-gray-500"
+                    }`}
+                  >
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="font-semibold text-gray-900 flex items-center gap-2">
+                      Paid Course
+                      {!courseData.isFree && (
+                        <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
+                          Active
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Students must complete payment through Razorpay before gaining course access.
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Paid Inputs */}
+            {!courseData.isFree && (
+              <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Regular Price */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Regular Price <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-gray-500 text-sm font-medium">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        name="price"
+                        min="1"
+                        step="0.01"
+                        placeholder="e.g. 999"
+                        value={courseData.price}
+                        onChange={handleCourseInputChange}
+                        className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white ${
+                          validationErrors.price
+                            ? "border-red-500"
+                            : "border-gray-300"
+                        }`}
+                      />
+                    </div>
+                    {validationErrors.price && (
+                      <p className="mt-1 text-sm text-red-600">
+                        {validationErrors.price}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Discount Price */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Discounted Price{" "}
+                      <span className="text-xs text-gray-400 font-normal">
+                        (Optional)
+                      </span>
+                    </label>
+                    <div className="relative">
+                      <span className="absolute left-3 top-2.5 text-gray-500 text-sm font-medium">
+                        ₹
+                      </span>
+                      <input
+                        type="number"
+                        name="discountPrice"
+                        min="0"
+                        step="0.01"
+                        placeholder="e.g. 499"
+                        value={courseData.discountPrice}
+                        onChange={handleCourseInputChange}
+                        className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white ${
+                          validationErrors.discountPrice
+                            ? "border-red-500"
+                            : "border-gray-300"
+                        }`}
+                      />
+                    </div>
+                    {validationErrors.discountPrice && (
+                      <p className="mt-1 text-sm text-red-600">
+                        {validationErrors.discountPrice}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Live Checkout Summary */}
+                {courseData.price && !validationErrors.price && (
+                  <div className="flex items-center gap-2 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-xs text-indigo-900">
+                    <Sparkles className="w-4 h-4 text-indigo-600 flex-shrink-0" />
+                    <span>
+                      Students will pay{" "}
+                      <strong className="font-semibold text-indigo-700">
+                        {CURRENCY}{" "}
+                        {courseData.discountPrice &&
+                        Number(courseData.discountPrice) < Number(courseData.price)
+                          ? Number(courseData.discountPrice).toFixed(2)
+                          : Number(courseData.price).toFixed(2)}
+                      </strong>{" "}
+                      at checkout
+                      {courseData.discountPrice &&
+                        Number(courseData.discountPrice) < Number(courseData.price) && (
+                          <span className="text-gray-500 ml-1 line-through">
+                            {CURRENCY} {Number(courseData.price).toFixed(2)}
+                          </span>
+                        )}
+                      .
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 

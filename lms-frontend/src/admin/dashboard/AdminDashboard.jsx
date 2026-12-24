@@ -58,10 +58,7 @@ function AdminDashboard() {
       case "dashboard":
       default:
         return (
-          <AdminOverview
-            setActiveTab={setActiveTab}
-            onSelectUser={handleSelectUser}
-          />
+          <AdminOverview setActiveTab={setActiveTab} />
         );
     }
   };

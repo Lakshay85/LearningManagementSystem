@@ -224,6 +224,7 @@ const UserManagement = ({ onSelectUser }) => {
               <option value="">All Statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
+              <option value="pending">Pending approval</option>
             </CustomSelect>
           </div>
 
@@ -311,15 +312,22 @@ const UserManagement = ({ onSelectUser }) => {
                       <td className="py-3.5 px-4">
                         <button
                           onClick={() => handleToggleStatus(u)}
+                          title={u.status === "pending" ? "Approve this account" : undefined}
                           className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition ${
                             u.isActive
                               ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60 hover:bg-emerald-100"
+                              : u.status === "pending"
+                              ? "bg-amber-50 text-amber-700 border border-amber-200/60 hover:bg-amber-100"
                               : "bg-rose-50 text-rose-700 border border-rose-200/60 hover:bg-rose-100"
                           }`}
                         >
                           {u.isActive ? (
                             <>
                               <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Active
+                            </>
+                          ) : u.status === "pending" ? (
+                            <>
+                              <CheckCircle2 className="w-3 h-3 text-amber-600" /> Approve
                             </>
                           ) : (
                             <>

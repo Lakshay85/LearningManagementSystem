@@ -43,6 +43,9 @@ POST /auth/faculty/signup
 }
 ```
 
+New faculty accounts wait for admin approval by default (admin setting `requireFacultyApproval`). The response is then
+`{"message": "...", "pendingApproval": true}` with no session, and login returns `403` until an admin activates the account.
+
 ---
 
 ### Login (Unified)

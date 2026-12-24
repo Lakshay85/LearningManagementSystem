@@ -9,6 +9,7 @@ from app.rag.db_service import rag_db_service
 from app.chat.service import chat_memory_service
 from app.llm.providers import LLMProviderManager
 from app.rag.ingestion.document_loader import DocumentLoader
+from app.rag.ingestion.office_text import extract_text
 from app.rag.ingestion.text_splitter import TextSplitter
 from app.rag.ingestion.embedder import Embedder
 from app.rag.ingestion.vector_store import VectorStore
@@ -149,7 +150,7 @@ class RagService:
                     {"docId": doc_id, **(dto.metadata or {})}
                 )
             else:
-                content = dto.fileBuffer.decode('utf-8', errors='ignore')
+                content = extract_text(dto.fileName, dto.fileBuffer)
                 load_result = await self.document_loader.load_text(
                     content,
                     dto.fileName,
@@ -195,7 +196,7 @@ class RagService:
                 **(dto.metadata or {})
             })
         else:
-            content = dto.fileBuffer.decode('utf-8', errors='ignore')
+            content = extract_text(dto.fileName, dto.fileBuffer)
             result = await self.structured_pipeline.process_text(content, {
                 "docId": doc_id,
                 "fileName": dto.fileName,
@@ -245,6 +246,22 @@ class RagService:
     async def delete_document(self, doc_id: str):
         await self.db.delete_document_by_doc_id(doc_id)
         print(f"🗑️ Deleted document: {doc_id}")
+
+    async def get_document_course(self, doc_id: str) -> Optional[str]:
+        return await self.db.get_document_course(doc_id)
+
+    async def delete_lms_document(self, document_id: str) -> None:
+        await self._forget("lmsDocumentId", document_id)
+
+    async def delete_course_material(self, course_id: str) -> None:
+        await self._forget("courseId", course_id)
+
+    async def _forget(self, key: str, value: str) -> None:
+        """The LMS record is already gone, so a failure here is logged instead of failing the request."""
+        try:
+            await self.db.delete_by_metadata(key, value)
+        except Exception as e:
+            print(f"Failed to remove AI content where {key}={value}: {str(e)}")
 
     async def get_ingestion_status(self, doc_id: str) -> Optional[dict]:
         return await self.db.get_ingestion_job(doc_id)

@@ -51,6 +51,8 @@ async def student_signup(response: Response, dto: SignupSchema, db: AsyncSession
 @router.post("/faculty/signup", status_code=status.HTTP_201_CREATED)
 async def faculty_signup(response: Response, dto: FacultySignupSchema, db: AsyncSession = Depends(get_db)):
     result = await service.faculty_signup(db, dto)
+    if result.get("pendingApproval"):
+        return result
     set_auth_cookies(response, result["accessToken"], result["refreshToken"])
     return {
         "message": result["message"],

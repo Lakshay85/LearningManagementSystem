@@ -4,12 +4,14 @@ from uuid import UUID
 from datetime import datetime
 
 from sqlalchemy import select, update, delete, and_, desc, asc, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 
-from app.models.models import Quiz, QuizQuestion, QuizSubmission, Course, CourseEnrollment, User
-from app.models.enums import QuizStatus, EnrollmentStatus, UserRole
+from app.courses.access import is_enrolled
+from app.models.models import Quiz, QuizQuestion, QuizSubmission, Course
+from app.models.enums import QuizStatus
 from app.quiz.schemas import (
     CreateQuizSchema, UpdateQuizSchema, GenerateQuizSchema,
     CreateQuestionSchema, UpdateQuestionSchema, SubmitQuizSchema
@@ -38,6 +40,17 @@ class QuizService:
         if not quiz:
             raise HTTPException(status_code=404, detail="Quiz not found")
         return quiz
+
+    async def get_question(self, db: AsyncSession, question_id: str) -> QuizQuestion:
+        try:
+            q_uuid = UUID(question_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid question ID format")
+
+        question = await db.get(QuizQuestion, q_uuid)
+        if not question:
+            raise HTTPException(status_code=404, detail="Question not found")
+        return question
 
     async def create_quiz(self, db: AsyncSession, instructor_id: str, dto: CreateQuizSchema) -> Quiz:
         """Create a new blank quiz in draft status."""
@@ -256,14 +269,7 @@ class QuizService:
         dto: UpdateQuestionSchema
     ) -> QuizQuestion:
         """Edit an existing quiz question."""
-        try:
-            q_uuid = UUID(question_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid question ID format")
-
-        question = await db.get(QuizQuestion, q_uuid)
-        if not question:
-            raise HTTPException(status_code=404, detail="Question not found")
+        question = await self.get_question(db, question_id)
 
         if dto.options is not None:
             question.options = dto.options
@@ -289,14 +295,7 @@ class QuizService:
 
     async def delete_question(self, db: AsyncSession, question_id: str) -> bool:
         """Delete a question from a quiz and reindex remaining questions."""
-        try:
-            q_uuid = UUID(question_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid question ID format")
-
-        question = await db.get(QuizQuestion, q_uuid)
-        if not question:
-            raise HTTPException(status_code=404, detail="Question not found")
+        question = await self.get_question(db, question_id)
 
         quiz_id = question.quizId
         await db.delete(question)
@@ -325,15 +324,7 @@ class QuizService:
         
         # Verify student enrollment
         student_uuid = UUID(student_id)
-        enrollment_stmt = select(CourseEnrollment).where(
-            and_(
-                CourseEnrollment.courseId == quiz.courseId,
-                CourseEnrollment.studentId == student_uuid,
-                CourseEnrollment.status == EnrollmentStatus.ACTIVE
-            )
-        )
-        enrollment_res = await db.execute(enrollment_stmt)
-        if not enrollment_res.scalar_one_or_none():
+        if not await is_enrolled(db, quiz.courseId, student_id):
             raise HTTPException(status_code=403, detail="You are not enrolled in this course")
 
         # Check existing submission
@@ -411,6 +402,8 @@ class QuizService:
         quiz = await self.get_quiz(db, quiz_id)
         if quiz.status != QuizStatus.PUBLISHED.value:
             raise HTTPException(status_code=400, detail="This quiz is not currently open for submissions")
+        if not await is_enrolled(db, quiz.courseId, student_id):
+            raise HTTPException(status_code=403, detail="You are not enrolled in this course")
 
         student_uuid = UUID(student_id)
 
@@ -425,10 +418,10 @@ class QuizService:
         if existing:
             raise HTTPException(status_code=400, detail="You have already submitted this quiz")
 
-        # Map questions
-        question_map = {str(q.id): q for q in quiz.questions}
         total_questions = len(quiz.questions)
         total_correct = 0
+        earned_points = 0
+        total_points = 0
         answers_graded = []
 
         # Create answer lookup
@@ -438,8 +431,11 @@ class QuizService:
             q_id = str(q.id)
             selected = submitted_answers.get(q_id, "")
             is_correct = (selected.strip().lower() == q.correctAnswer.strip().lower()) if selected else False
+            points = q.points if q.points is not None else 1
+            total_points += points
             if is_correct:
                 total_correct += 1
+                earned_points += points
 
             answers_graded.append({
                 "questionId": q_id,
@@ -449,10 +445,10 @@ class QuizService:
                 "correctAnswer": q.correctAnswer,
                 "explanation": q.explanation,
                 "isCorrect": is_correct,
-                "points": q.points if is_correct else 0
+                "points": points if is_correct else 0
             })
 
-        score_percentage = round((total_correct / max(1, total_questions)) * 100, 2)
+        score_percentage = round((earned_points / max(1, total_points)) * 100, 2)
 
         submission = QuizSubmission(
             quizId=quiz.id,
@@ -464,7 +460,11 @@ class QuizService:
             submittedAt=datetime.now()
         )
         db.add(submission)
-        await db.commit()
+        try:
+            await db.commit()
+        except IntegrityError:  # the same quiz submitted twice at the same moment
+            await db.rollback()
+            raise HTTPException(status_code=400, detail="You have already submitted this quiz")
         await db.refresh(submission)
 
         return {

@@ -13,5 +13,5 @@ npx concurrently ^
   --kill-others ^
   --names "LMS-API,FRONTEND" ^
   --prefix-colors "blue,cyan" ^
-  "cd lms-backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 3000" ^
+  "cd lms-backend && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000" ^
   "cd lms-frontend && npm run dev"

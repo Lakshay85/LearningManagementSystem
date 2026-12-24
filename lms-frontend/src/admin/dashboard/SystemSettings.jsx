@@ -17,7 +17,6 @@ import {
 const SystemSettings = () => {
   const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [successKey, setSuccessKey] = useState(null);
   const [error, setError] = useState(null);
 
@@ -40,7 +39,6 @@ const SystemSettings = () => {
 
   const handleUpdate = async (key, value) => {
     try {
-      setSaving(true);
       await adminApi.updateSetting(key, value);
       setSettings((prev) => ({
         ...prev,
@@ -50,8 +48,6 @@ const SystemSettings = () => {
       setTimeout(() => setSuccessKey(null), 3000);
     } catch (err) {
       alert(err?.message || `Failed to update ${key}`);
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -66,6 +62,7 @@ const SystemSettings = () => {
 
   const platformName = settings.platformName?.value || "Antigravity LMS";
   const allowRegistrations = settings.allowRegistrations?.value ?? true;
+  const requireFacultyApproval = settings.requireFacultyApproval?.value ?? true;
   const enableQuizAI = settings.enableQuizAI?.value ?? true;
   const enableStudentRAG = settings.enableStudentRAG?.value ?? true;
   const defaultDailyLimit = settings.defaultDailyLLMLimit?.value ?? 50;
@@ -139,6 +136,27 @@ const SystemSettings = () => {
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                   allowRegistrations ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between py-3 border-t border-slate-100 max-w-2xl">
+            <div>
+              <div className="font-semibold text-slate-800">Faculty Approval</div>
+              <div className="text-[11px] text-slate-500">
+                New faculty accounts wait for an administrator to approve them under Users & Roles.
+              </div>
+            </div>
+            <button
+              onClick={() => handleUpdate("requireFacultyApproval", !requireFacultyApproval)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                requireFacultyApproval ? "bg-indigo-600" : "bg-slate-200"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  requireFacultyApproval ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>

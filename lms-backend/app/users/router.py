@@ -13,31 +13,6 @@ user_service = UserService()
 
 # ============ USER ENDPOINTS ============
 
-@users_router.get("", status_code=status.HTTP_200_OK)
-async def get_all_users(
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    return await user_service.get_all_users(db)
-
-
-@users_router.delete("/{id}", status_code=status.HTTP_200_OK)
-async def delete_user(
-    id: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    return await user_service.delete_user(db, id)
-
-
-@users_router.delete("", status_code=status.HTTP_200_OK)
-async def delete_all_users(
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    return await user_service.delete_all_users(db)
-
-
 @users_router.post("/upload-profile-picture", status_code=status.HTTP_200_OK)
 async def upload_profile_picture(
     file: UploadFile = File(...),

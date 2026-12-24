@@ -213,6 +213,7 @@ class SmartRetriever:
         try:
             from sqlalchemy import text
             from app.database import AsyncSessionLocal
+            from app.rag.db_service import build_filter
 
             or_conditions = []
             params = {}
@@ -229,9 +230,10 @@ class SmartRetriever:
                 WHERE ({' OR '.join(or_conditions)})
             """
 
-            if filter_dict:
-                query_sql += f" AND metadata @> CAST(:filter_meta AS jsonb)"
-                params["filter_meta"] = json.dumps(filter_dict)
+            conditions, filter_params = build_filter(filter_dict)
+            for condition in conditions:
+                query_sql += f" AND {condition}"
+            params.update(filter_params)
 
             query_sql += " LIMIT :limit"
             params["limit"] = top_k

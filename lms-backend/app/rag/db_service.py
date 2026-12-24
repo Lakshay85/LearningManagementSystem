@@ -3,6 +3,21 @@ from typing import List, Dict, Any, Optional
 from sqlalchemy import text
 from app.database import engine, AsyncSessionLocal
 
+def build_filter(filters: Optional[Dict[str, Any]]) -> tuple:
+    """SQL conditions and parameters for a search. `courseIds` limits it to those courses, and an
+    empty list matches nothing. Every other key must equal the chunk's metadata."""
+    filters = dict(filters or {})
+    course_ids = filters.pop("courseIds", None)
+    conditions, params = [], {}
+    if course_ids is not None:
+        conditions.append("metadata->>'courseId' = ANY(CAST(:course_ids AS text[]))")
+        params["course_ids"] = [str(c) for c in course_ids]
+    if filters:
+        conditions.append("metadata @> CAST(:filter_meta AS jsonb)")
+        params["filter_meta"] = json.dumps(filters)
+    return conditions, params
+
+
 class RagDatabaseService:
     """
     Asynchronous database service for RAG vector similarity search, document chunk storage,
@@ -72,34 +87,18 @@ class RagDatabaseService:
     ) -> List[Dict[str, Any]]:
         embedding_str = f"[{','.join(map(str, query_embedding))}]"
         
-        if filter_dict:
-            query_sql = """
-                SELECT 
-                    id, doc_id, doc_name, doc_type, chunk_index, content, metadata,
-                    1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
-                FROM rag_documents
-                WHERE metadata @> CAST(:filter_meta AS jsonb)
-                ORDER BY embedding <=> CAST(:embedding AS vector)
-                LIMIT :limit
-            """
-            params = {
-                "embedding": embedding_str,
-                "filter_meta": json.dumps(filter_dict),
-                "limit": top_k
-            }
-        else:
-            query_sql = """
-                SELECT 
-                    id, doc_id, doc_name, doc_type, chunk_index, content, metadata,
-                    1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
-                FROM rag_documents
-                ORDER BY embedding <=> CAST(:embedding AS vector)
-                LIMIT :limit
-            """
-            params = {
-                "embedding": embedding_str,
-                "limit": top_k
-            }
+        conditions, params = build_filter(filter_dict)
+        where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        query_sql = f"""
+            SELECT 
+                id, doc_id, doc_name, doc_type, chunk_index, content, metadata,
+                1 - (embedding <=> CAST(:embedding AS vector)) AS similarity
+            FROM rag_documents
+            {where}
+            ORDER BY embedding <=> CAST(:embedding AS vector)
+            LIMIT :limit
+        """
+        params.update(embedding=embedding_str, limit=top_k)
         
         async with AsyncSessionLocal() as session:
             result = await session.execute(text(query_sql), params)
@@ -126,6 +125,15 @@ class RagDatabaseService:
         async with AsyncSessionLocal() as session:
             await session.execute(text(query_sql), {"doc_id": doc_id})
             await session.commit()
+
+    async def delete_by_metadata(self, key: str, value: str):
+        await self.execute("DELETE FROM rag_documents WHERE metadata->>:key = :value", {"key": key, "value": value})
+
+    async def get_document_course(self, doc_id: str) -> Optional[str]:
+        rows = await self.query(
+            "SELECT metadata->>'courseId' AS course_id FROM rag_documents WHERE doc_id = :doc_id LIMIT 1",
+            {"doc_id": doc_id})
+        return rows[0]["course_id"] if rows else None
 
     async def create_ingestion_job(self, doc_id: str, doc_name: str, doc_type: str):
         query_sql = """

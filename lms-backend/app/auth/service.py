@@ -4,13 +4,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Any, Tuple, Optional
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from jose import jwt, JWTError
 
 from app.config import settings
 from app.models.models import User, Student, Teacher, NotificationPreference
 from app.models.enums import UserRole, UserStatus
+from app.admin.settings_store import default_llm_limits, get_setting, require_setting
 from app.auth.schemas import SignupSchema, FacultySignupSchema, LoginSchema, UpdatePasswordSchema, UpdateProfileSchema
 
 # Simple HTTP exception class to raise inside services or caught in endpoints
@@ -82,11 +83,20 @@ class AuthService:
         
         return access_token, refresh_token
 
+    @staticmethod
+    async def find_by_email(db: AsyncSession, email: str) -> Optional[User]:
+        """Ignores case. An exact match wins, in case older accounts differ only by case."""
+        result = await db.execute(
+            select(User)
+            .where(func.lower(User.email) == email.lower())
+            .order_by((User.email == email).desc(), User.createdAt)
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
+
     async def signup(self, db: AsyncSession, signup_dto: SignupSchema) -> Dict[str, Any]:
-        # Check if user already exists
-        result = await db.execute(select(User).where(User.email == signup_dto.email))
-        existing_user = result.scalar_one_or_none()
-        if existing_user:
+        await require_setting(db, "allowRegistrations", "New registrations are currently closed")
+        if await self.find_by_email(db, signup_dto.email):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="User with this email already exists"
@@ -96,11 +106,12 @@ class AuthService:
 
         # Create user
         user = User(
-            email=signup_dto.email,
+            email=signup_dto.email.lower(),
             password=hashed_password,
             firstName=signup_dto.firstName,
             lastName=signup_dto.lastName,
-            role=UserRole.STUDENT
+            role=UserRole.STUDENT,
+            **await default_llm_limits(db)
         )
         db.add(user)
         await db.flush()  # To populate user.id
@@ -138,10 +149,8 @@ class AuthService:
         }
 
     async def faculty_signup(self, db: AsyncSession, signup_dto: FacultySignupSchema) -> Dict[str, Any]:
-        # Check if user already exists
-        result = await db.execute(select(User).where(User.email == signup_dto.email))
-        existing_user = result.scalar_one_or_none()
-        if existing_user:
+        await require_setting(db, "allowRegistrations", "New registrations are currently closed")
+        if await self.find_by_email(db, signup_dto.email):
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="User with this email already exists"
@@ -149,13 +158,17 @@ class AuthService:
 
         hashed_password = self.hash_password(signup_dto.password)
 
-        # Create user with TEACHER role
+        needs_approval = bool(await get_setting(db, "requireFacultyApproval"))
+
         user = User(
-            email=signup_dto.email,
+            email=signup_dto.email.lower(),
             password=hashed_password,
             firstName=signup_dto.firstName,
             lastName=signup_dto.lastName,
-            role=UserRole.FACULTY
+            role=UserRole.FACULTY,
+            isActive=not needs_approval,
+            status=UserStatus.PENDING if needs_approval else UserStatus.ACTIVE,
+            **await default_llm_limits(db)
         )
         db.add(user)
         await db.flush()
@@ -174,6 +187,13 @@ class AuthService:
             userId=user.id
         )
         db.add(pref)
+
+        if needs_approval:
+            await db.commit()
+            return {
+                "message": "Your account was created. An administrator needs to approve it before you can sign in.",
+                "pendingApproval": True,
+            }
 
         # Generate tokens
         access_token, refresh_token = await self.generate_tokens(user)
@@ -196,25 +216,24 @@ class AuthService:
         }
 
     async def login(self, db: AsyncSession, login_dto: LoginSchema) -> Dict[str, Any]:
-        result = await db.execute(select(User).where(User.email == login_dto.email))
-        user = result.scalar_one_or_none()
-        
-        if not user:
+        user = await self.find_by_email(db, login_dto.email)
+
+        # Check the password first, so account status is only revealed to its owner
+        if not user or not self.verify_password(login_dto.password, user.password):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid credentials"
             )
 
         if not user.isActive:
+            if user.status == UserStatus.PENDING:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Your account is waiting for administrator approval"
+                )
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Account is inactive"
-            )
-
-        if not self.verify_password(login_dto.password, user.password):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid credentials"
             )
 
         # Update last login
@@ -252,7 +271,7 @@ class AuthService:
         result = await db.execute(select(User).where(User.id == user_uuid))
         user = result.scalar_one_or_none()
 
-        if not user or not user.refreshToken:
+        if not user or not user.isActive or not user.refreshToken:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Access denied"
@@ -365,6 +384,8 @@ class AuthService:
             )
 
         user.isActive = False
+        user.status = UserStatus.INACTIVE
+        user.refreshToken = None
         await db.commit()
 
         return {"message": "Account deleted successfully"}

@@ -1,6 +1,7 @@
 import sys
 import asyncio
 from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import ENUM
 from app.database import engine, Base
 import app.models  # Ensure all models are registered on Base.metadata
 
@@ -63,26 +64,38 @@ CREATE INDEX IF NOT EXISTS audit_logs_actor_created_idx ON audit_logs("actorId",
 CREATE INDEX IF NOT EXISTS audit_logs_action_idx ON audit_logs(action);
 """
 
+def _create_enum_types(sync_conn):
+    # The models declare their enums with create_type=False, so create_all() skips them and
+    # fails on an empty database unless they exist first.
+    for table in Base.metadata.tables.values():
+        for column in table.columns:
+            if isinstance(column.type, ENUM):
+                column.type.create(sync_conn, checkfirst=True)
+
+
+async def create_schema(conn):
+    """Create every type and table that does not exist yet."""
+    await conn.run_sync(_create_enum_types)
+    await conn.run_sync(Base.metadata.create_all)
+
+
 async def init_database():
     """
     Initializes database tables, vector extension, and indexes on startup.
     """
     print("[Database] Initializing database schema and pgvector extension...")
     async with engine.begin() as conn:
-        try:
-            await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
-        except Exception as e:
-            print(f"[Database] Vector extension notice: {str(e)}")
-
-        # Create all tables defined in SQLAlchemy Base
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector;"))
+        await create_schema(conn)
 
         # Execute custom indexes and pgvector index statements
         for statement in INIT_RAG_SQL.strip().split(";"):
             stmt = statement.strip()
             if stmt:
+                # One failed statement aborts a whole PostgreSQL transaction, so each gets a savepoint
                 try:
-                    await conn.execute(text(stmt))
+                    async with conn.begin_nested():
+                        await conn.execute(text(stmt))
                 except Exception as e:
-                    pass
+                    print(f"[Database] Skipped a statement: {str(e).splitlines()[0]}")
     print("[Database] Database schema and vector tables initialized successfully")

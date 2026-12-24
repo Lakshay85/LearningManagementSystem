@@ -11,8 +11,9 @@ import {
   Share2
 } from "lucide-react";
 
-// Base URL handling - using what user prefers
-const API_BASE_URL = "http://localhost:8000";
+import { getApiBaseUrl } from "../../utils/apiClient";
+
+const API_BASE_URL = getApiBaseUrl();
 
 // Format relative time
 const formatRelativeTime = (dateString) => {

@@ -7,10 +7,12 @@ from uuid import UUID
 from sqlalchemy import select, update, and_, or_, desc, asc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 from fastapi import HTTPException, status
 
+from app.courses.access import ENROLLED_STATUSES, can_open_attachment, is_enrolled
 from app.models.models import Course, CourseSection, CourseContent, CourseEnrollment, Document, User, Video
-from app.models.enums import ContentType, DocumentType, CourseStatus, CourseVisibility, EnrollmentStatus
+from app.models.enums import ContentType, DocumentType, DocumentVisibility, CourseStatus, CourseVisibility, EnrollmentStatus
 from app.storage.service import storage_service
 from app.messaging.service import messaging_service
 from app.messaging.events import (
@@ -247,6 +249,7 @@ class CourseService:
         course = await self.get_course_by_id(db, id, instructor_id)
         await db.delete(course)
         await db.commit()
+        await rag_service.delete_course_material(id)
 
     async def get_published_courses(
         self,
@@ -390,6 +393,10 @@ class CourseService:
         course.sections.sort(key=lambda s: s.order)
         for section in course.sections:
             section.contents.sort(key=lambda c: c.order)
+            for content in section.contents:
+                if not content.isPreview:
+                    # hide it from the response without marking the row as changed
+                    set_committed_value(content, "textContent", None)
 
         return course
 
@@ -762,6 +769,7 @@ class CourseService:
             raise HTTPException(status_code=403, detail="You do not have access to this content")
 
         course = content.course
+        document_id = str(content.documentId) if content.document else None
 
         if content.document:
             # Delete from physical storage
@@ -777,12 +785,15 @@ class CourseService:
 
         await db.delete(content)
         await db.commit()
+        if document_id:
+            await rag_service.delete_lms_document(document_id)
 
     async def get_document_for_download(
         self,
         db: AsyncSession,
         document_id: str,
-        user_id: str
+        user_id: str,
+        role: Optional[str] = None
     ) -> Tuple[Document, str]:
         try:
             doc_uuid = UUID(document_id)
@@ -792,6 +803,10 @@ class CourseService:
         document = await db.get(Document, doc_uuid)
         if not document:
             raise HTTPException(status_code=404, detail="Document not found")
+
+        if document.visibility == DocumentVisibility.PRIVATE and str(document.uploaderId) != user_id:
+            if not await can_open_attachment(db, user_id, role, document_id=doc_uuid):
+                raise HTTPException(status_code=403, detail="You do not have access to this document")
 
         # Get local file path from storage service
         file_path = await storage_service.download(document.storagePath)
@@ -825,7 +840,7 @@ class CourseService:
         existing = res.scalar_one_or_none()
 
         if existing:
-            if existing.status == EnrollmentStatus.ACTIVE:
+            if existing.status in ENROLLED_STATUSES:
                 raise HTTPException(status_code=409, detail="You are already enrolled in this course")
             
             existing.status = EnrollmentStatus.ACTIVE
@@ -873,7 +888,7 @@ class CourseService:
             .where(
                 and_(
                     CourseEnrollment.studentId == UUID(student_id),
-                    CourseEnrollment.status == EnrollmentStatus.ACTIVE
+                    CourseEnrollment.status.in_(ENROLLED_STATUSES)
                 )
             )
             .options(
@@ -885,21 +900,7 @@ class CourseService:
         return list(result.scalars().all())
 
     async def is_enrolled(self, db: AsyncSession, course_id: str, student_id: str) -> bool:
-        try:
-            course_uuid = UUID(course_id)
-            student_uuid = UUID(student_id)
-        except ValueError:
-            return False
-
-        stmt = select(CourseEnrollment).where(
-            and_(
-                CourseEnrollment.courseId == course_uuid,
-                CourseEnrollment.studentId == student_uuid,
-                CourseEnrollment.status == EnrollmentStatus.ACTIVE
-            )
-        )
-        result = await db.execute(stmt)
-        return result.scalar_one_or_none() is not None
+        return await is_enrolled(db, course_id, student_id)
 
     async def get_enrolled_course_content(self, db: AsyncSession, course_id: str, student_id: str) -> Course:
         is_enrolled = await self.is_enrolled(db, course_id, student_id)
@@ -972,7 +973,7 @@ class CourseService:
             and_(
                 CourseEnrollment.courseId == course_uuid,
                 CourseEnrollment.studentId == student_uuid,
-                CourseEnrollment.status == EnrollmentStatus.ACTIVE
+                CourseEnrollment.status.in_(ENROLLED_STATUSES)
             )
         )
         res = await db.execute(stmt)
@@ -981,7 +982,8 @@ class CourseService:
         if not enrollment:
             raise HTTPException(status_code=404, detail="Enrollment not found")
 
-        enrollment.progress = min(100.0, max(0.0, progress))
+        if enrollment.status != EnrollmentStatus.COMPLETED:  # a finished course stays finished
+            enrollment.progress = min(100.0, max(0.0, progress))
         enrollment.lastAccessedAt = datetime.now()
 
         if enrollment.progress >= 100.0 and not enrollment.completedAt:

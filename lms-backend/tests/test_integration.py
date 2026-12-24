@@ -1,45 +1,24 @@
-"""End-to-end tests against a real PostgreSQL (pgserver) and the real FastAPI routers.
+"""End-to-end tests against a real PostgreSQL and the real FastAPI routers.
 
-Skipped automatically when `pgserver` is not installed (pip install pgserver).
+Set TEST_DATABASE_URL to a throwaway pgvector database whose name ends in _test (it is wiped).
+Otherwise uses `pgserver` (pip install pgserver), and is skipped when that is not installed.
 Razorpay itself is never called: order creation is faked, signatures are computed locally.
 """
 import asyncio
 import hashlib
 import hmac
 import json
-import tempfile
 import uuid
 from decimal import Decimal
 
 import pytest
 import pytest_asyncio
 
-pgserver = pytest.importorskip("pgserver")
-
-# The RAG package loads embedding models at import time (needs > 2 GB RAM and is unrelated to
-# payments), so it is replaced by a light stub. Everything else is the real application.
-import sys  # noqa: E402
-import types  # noqa: E402
-from fastapi import APIRouter  # noqa: E402
-
-if "app.rag" not in sys.modules:
-    _rag = types.ModuleType("app.rag")
-    _rag.rag_router, _rag.ingest_router, _rag.rag_service = APIRouter(), APIRouter(), object()
-    _svc = types.ModuleType("app.rag.service")
-    _svc.rag_service = object()
-    _dto = types.ModuleType("app.rag.dto")
-    _dto.IngestFileDto = type("IngestFileDto", (), {})
-    _rag.service, _rag.dto = _svc, _dto
-    sys.modules.update({"app.rag": _rag, "app.rag.service": _svc, "app.rag.dto": _dto})
-
 import httpx  # noqa: E402
 from jose import jwt  # noqa: E402
-from sqlalchemy import select, text, func  # noqa: E402
-from sqlalchemy.dialects.postgresql import ENUM  # noqa: E402
-from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker  # noqa: E402
+from sqlalchemy import select, func  # noqa: E402
 
 from app.config import settings  # noqa: E402
-from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models.models import User, Course, CourseEnrollment  # noqa: E402
 from app.payments import razorpay_client  # noqa: E402
@@ -49,45 +28,9 @@ KEY_SECRET = "key_secret"
 HOOK = "hook_secret"
 
 
-@pytest.fixture(scope="session")
-def pg_uri():
-    d = tempfile.mkdtemp()
-    server = pgserver.get_server(d)
-    uri = server.get_uri()  # postgresql://postgres:@/postgres?host=/tmp/xxx
-    host = uri.split("host=")[1]
-    yield f"postgresql+asyncpg://postgres@/postgres?host={host}"
-    server.cleanup()
-
-
 @pytest_asyncio.fixture
-async def env(pg_uri, monkeypatch):
-    engine = create_async_engine(pg_uri)
-    async with engine.begin() as conn:
-        await conn.execute(text("DROP SCHEMA public CASCADE"))
-        await conn.execute(text("CREATE SCHEMA public"))
-        await conn.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-        enums = {}
-        for table in Base.metadata.tables.values():
-            for col in table.columns:
-                if isinstance(col.type, ENUM) and col.type.name:
-                    enums[col.type.name] = col.type.enums
-        for name, values in enums.items():
-            vals = ", ".join("'" + v.replace("'", "''") + "'" for v in values)
-            await conn.execute(text(f"CREATE TYPE {name} AS ENUM ({vals})"))
-        await conn.run_sync(Base.metadata.create_all)
-    Session = async_sessionmaker(engine, expire_on_commit=False)
-
-    async def override_get_db():
-        async with Session() as session:
-            try:
-                yield session
-                await session.commit()
-            except Exception:
-                await session.rollback()
-                raise
-
-    app.dependency_overrides[get_db] = override_get_db
-
+async def env(pg_session, monkeypatch):
+    Session = pg_session
     counter = {"n": 0}
 
     async def fake_create(key_id, key_secret, amount, currency, receipt, notes):
@@ -137,8 +80,6 @@ async def env(pg_uri, monkeypatch):
     e = SimpleEnv(Session, ids, client)
     e.provider = provider
     yield e
-    app.dependency_overrides.clear()
-    await engine.dispose()
 
 
 class SimpleEnv:

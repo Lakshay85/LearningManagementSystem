@@ -37,20 +37,22 @@ class QuizAIGenerator:
         return self._llm_manager
 
 
-    async def _fetch_document_chunks(self, document_ids: List[str], max_chunks: int = 15) -> List[str]:
-        """Fetch chunks from rag_documents for specific document IDs."""
+    async def _fetch_document_chunks(self, document_ids: List[str], course_id: Optional[str], max_chunks: int = 15) -> List[str]:
+        """Fetch this course's chunks for the documents the teacher picked."""
         if not document_ids:
             return []
             
         async with AsyncSessionLocal() as session:
             query = text("""
                 SELECT content FROM rag_documents
-                WHERE doc_id = ANY(:doc_ids)
+                WHERE metadata->>'lmsDocumentId' = ANY(CAST(:doc_ids AS text[]))
+                  AND metadata->>'courseId' = :course_id
                 ORDER BY chunk_index ASC
                 LIMIT :limit
             """)
             result = await session.execute(query, {
-                "doc_ids": document_ids,
+                "doc_ids": [str(d) for d in document_ids],
+                "course_id": str(course_id),
                 "limit": max_chunks
             })
             rows = result.fetchall()
@@ -93,7 +95,7 @@ class QuizAIGenerator:
         """
         context_chunks: List[str] = []
         if document_ids:
-            context_chunks = await self._fetch_document_chunks(document_ids)
+            context_chunks = await self._fetch_document_chunks(document_ids, course_id)
         elif course_id:
             context_chunks = await self._fetch_course_chunks(course_id)
 

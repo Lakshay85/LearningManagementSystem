@@ -437,13 +437,6 @@ const facultyApi = {
     return `${getApiBaseUrl()}/courses/documents/${documentId}/download`;
   },
 
-  getMyDocuments: async (params = {}) => {
-    return await apiClient("/documents/my-documents", {
-      method: "GET",
-      params,
-    });
-  },
-
   // ============ Analytics ============
 
   /**

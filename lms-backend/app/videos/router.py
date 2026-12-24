@@ -224,15 +224,16 @@ async def stream_video(
     current_user: Optional[dict] = Depends(get_current_user_optional)
 ):
     from fastapi.responses import RedirectResponse
-    import asyncio
 
     user_id = current_user["userId"] if current_user else None
 
     # Get the video record to check for CDN URL
-    video = await video_service.get_video_by_id(db, id, user_id)
+    video = await video_service.get_video_by_id(db, id, user_id, current_user["role"] if current_user else None)
 
-    # Increment view count in background
-    asyncio.create_task(video_service.increment_view_count(db, id))
+    # Players send a new range request on every seek; only the one from the start is a view
+    range_header = request.headers.get("range")
+    if not range_header or range_header.startswith("bytes=0-"):
+        await video_service.increment_view_count(db, id)
 
     # If the video has a CDN URL (ImageKit), redirect to it
     if video.cdnUrl:
@@ -250,8 +251,6 @@ async def stream_video(
     file_size = os.path.getsize(file_path)
     guessed_type, _ = mimetypes.guess_type(file_path)
     mime_type = guessed_type or "video/mp4"
-
-    range_header = request.headers.get("range")
 
     if range_header:
         # Range header format: bytes=start-end
@@ -304,7 +303,7 @@ async def get_video(
     current_user: Optional[dict] = Depends(get_current_user_optional)
 ):
     user_id = current_user["userId"] if current_user else None
-    video = await video_service.get_video_by_id(db, id, user_id)
+    video = await video_service.get_video_by_id(db, id, user_id, current_user["role"] if current_user else None)
     return {
         "success": True,
         "data": video

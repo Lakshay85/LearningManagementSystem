@@ -16,7 +16,6 @@ import CustomSelect from "../../../components/common/CustomSelect";
 export default function QuizAIGenerator({ isOpen, onClose, onSuccess, initialCourseId = null, courses = [] }) {
   const [selectedCourseId, setSelectedCourseId] = useState(initialCourseId || "");
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [topic, setTopic] = useState("");
   const [numQuestions, setNumQuestions] = useState(10);
   const [difficulty, setDifficulty] = useState("medium");
@@ -98,7 +97,6 @@ export default function QuizAIGenerator({ isOpen, onClose, onSuccess, initialCou
       const payload = {
         courseId: selectedCourseId,
         title: title.trim(),
-        description: description.trim() || null,
         numberOfQuestions: Number(numQuestions),
         difficulty,
         topic: topic.trim() || null,

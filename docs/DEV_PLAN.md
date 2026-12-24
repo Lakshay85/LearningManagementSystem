@@ -7,7 +7,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 |---|---|---|
 | 1 | Security and bug fixes | Done |
 | 2 | Progress tracking and real dashboards | Done |
-| 3 | Certificates, reviews, previews, quiz upgrades | Planned |
+| 3 | Certificates, reviews, previews, quiz upgrades | Done |
 | 4 | Accounts and email | Planned |
 | 5 | Assignments and discussions | Planned |
 | 6 | AI for videos and study tools | Planned |
@@ -56,13 +56,20 @@ How completion works: a course is its lessons plus its published quizzes. A vide
 when marked, a quiz when submitted. A finished course stays finished if lessons are added later.
 
 ## Phase 3: certificates, reviews, previews, quiz upgrades
-- Fix dates first: some are stored in UTC and some in local time, so "5 hours ago" can mean "just now"
-- PDF certificate on completion, with a public verification page
-- Ratings and reviews from enrolled students
-- Working free lesson previews
-- Quiz timer enforced by the server, retakes, question shuffle
+- [x] Dates: everything is stored in UTC and shown in the viewer's own time
+- [x] Quiz time limits kept by the server, answers saved while working, automatic hand-in at zero
+- [x] Retakes until a quiz is passed or the attempts run out; the best score counts
+- [x] Shuffled questions and options
+- [x] Certificates with a public page to verify, print or save as PDF
+- [x] Ratings and reviews from enrolled students
+- [x] Free lesson previews, switched on per lesson by the teacher
+- [x] Changed lesson titles are now saved when a course is edited
+
+Rules: the correct answers appear only when no retake is possible. A certificate needs the course finished and
+every published quiz passed. A refund withdraws it.
 
 ## Phase 4: accounts and email
+- Fix first: removing a lesson in the course editor does not delete it
 - Email sending, password reset, email verification
 - Notification emails that respect each user's preferences
 - Sign-in rate limiting; Google sign-in or removal of its button
@@ -70,6 +77,7 @@ when marked, a quiz when submitted. A finished course stays finished if lessons 
 ## Phase 5: assignments and discussions
 - Assignments: due dates, file submission, grading, feedback
 - Questions and answers under each lesson
+- Tools for admins to remove comments and reviews
 
 ## Phase 6: AI for videos and study tools
 - Background worker, so uploads stop waiting for AI processing

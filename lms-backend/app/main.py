@@ -1,6 +1,7 @@
 import sys
 import uvicorn
 from contextlib import asynccontextmanager
+from datetime import datetime
 from fastapi import FastAPI
 from fastapi.encoders import ENCODERS_BY_TYPE
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ if sys.platform == "win32":
     except Exception:
         pass
 
+from app.clock import to_iso
 from app.config import settings
 from app.database_init import init_database
 from app.auth.router import router as auth_router
@@ -28,6 +30,8 @@ from app.quiz.router import router as quiz_router
 from app.admin.router import router as admin_router
 from app.payments.router import router as payments_router
 from app.progress.router import router as progress_router
+from app.certificates.router import router as certificates_router
+from app.reviews.router import router as reviews_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -42,6 +46,9 @@ def public_user(user: User) -> dict:
 # Courses and videos are returned as database objects with their instructor attached. Without this,
 # FastAPI serialises every column of that user, password hash and session token included.
 ENCODERS_BY_TYPE[User] = public_user
+
+# Without a time zone the browser reads these UTC values as local time
+ENCODERS_BY_TYPE[datetime] = to_iso
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -95,6 +102,8 @@ app.include_router(quiz_router)
 app.include_router(admin_router)
 app.include_router(payments_router)
 app.include_router(progress_router)
+app.include_router(certificates_router)
+app.include_router(reviews_router)
 
 @app.get("/")
 def read_root():

@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from jose import jwt, JWTError
 
+from app.clock import utcnow
 from app.config import settings
 from app.models.models import User, Student, Teacher, NotificationPreference
 from app.models.enums import UserRole, UserStatus
@@ -237,7 +238,7 @@ class AuthService:
             )
 
         # Update last login
-        user.lastLogin = datetime.now()
+        user.lastLogin = utcnow()
         
         # Generate tokens
         access_token, refresh_token = await self.generate_tokens(user)

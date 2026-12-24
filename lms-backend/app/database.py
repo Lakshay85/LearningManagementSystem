@@ -12,6 +12,7 @@ engine = create_async_engine(
     echo=True if settings.NODE_ENV == "development" else False,
     future=True,
     pool_pre_ping=True,
+    connect_args={"server_settings": {"timezone": "UTC"}},  # now() in SQL must mean UTC too
 )
 
 AsyncSessionLocal = async_sessionmaker(

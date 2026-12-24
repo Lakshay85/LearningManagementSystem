@@ -5,7 +5,7 @@ A course is made of its lessons (videos, documents, text) and its published quiz
 when the student marks it or watches 90% of the video; a quiz is done when it is submitted.
 """
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
@@ -15,10 +15,12 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.clock import to_iso, utcnow
+from app.certificates import service as certificates
 from app.courses.access import ENROLLED_STATUSES, is_enrolled, parse_id
 from app.models.enums import ContentType, EnrollmentStatus, QuizStatus
 from app.models.models import (
-    ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, LearningActivity,
+    Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, LearningActivity,
     Quiz, QuizSubmission, Video,
 )
 
@@ -66,7 +68,8 @@ async def _course_items(db: AsyncSession, course_id: UUID, student_id: UUID) -> 
 
 
 async def refresh_course(db: AsyncSession, course_id: UUID, student_id: UUID) -> tuple:
-    """Recalculate the stored percentage. Finishing is permanent: later lessons do not undo it."""
+    """Recalculate the stored percentage, and issue the certificate once it is earned.
+    Finishing is permanent: later lessons do not undo it."""
     enrollment = (await db.execute(
         select(CourseEnrollment).where(and_(
             CourseEnrollment.courseId == course_id, CourseEnrollment.studentId == student_id,
@@ -80,7 +83,11 @@ async def refresh_course(db: AsyncSession, course_id: UUID, student_id: UUID) ->
         enrollment.progress = round(items["done"] * 100 / items["total"], 2) if items["total"] else 0
         if items["total"] and items["done"] == items["total"]:
             enrollment.status = EnrollmentStatus.COMPLETED.value
-            enrollment.completedAt = enrollment.completedAt or datetime.now()
+            enrollment.completedAt = enrollment.completedAt or utcnow()
+            await db.flush()
+    items["certificate"] = None
+    if enrollment.status == EnrollmentStatus.COMPLETED.value:
+        items["certificate"] = await certificates.for_finished_course(db, course_id, student_id)
     return enrollment, items
 
 
@@ -89,12 +96,14 @@ def _course_state(enrollment: CourseEnrollment, items: Dict[str, Any]) -> Dict[s
         "courseId": str(enrollment.courseId),
         "progress": float(enrollment.progress or 0),
         "status": enrollment.status,
-        "completedAt": enrollment.completedAt.isoformat() if enrollment.completedAt else None,
+        "completedAt": to_iso(enrollment.completedAt),
         "completedItems": items["done"],
         "totalItems": items["total"],
         "lessons": {str(p.contentId): {"positionSeconds": p.positionSeconds, "completed": p.completedAt is not None}
                     for p in items["viewed"]},
         "completedQuizIds": sorted(str(q) for q in items["submitted"]),
+        "certificateCode": (items["certificate"] or {}).get("code"),
+        "quizzesToPass": (items["certificate"] or {}).get("quizzesToPass", []),
         "lastContentId": next((str(p.contentId) for p in items["viewed"] if p.lastViewedAt), None),
     }
 
@@ -124,7 +133,7 @@ async def report_lesson(db: AsyncSession, content_id: str, user_id: str, *, posi
         ContentProgress.studentId == student_id, ContentProgress.contentId == content.id
     ).with_for_update().execution_options(populate_existing=True))).scalar_one()
 
-    now = datetime.now()
+    now = utcnow()
     # Never credit more time than has passed since the last report
     passed = int((now - row.lastViewedAt).total_seconds()) + REPORT_SLACK_SECONDS if row.lastViewedAt else 0
     learned = max(0, min(learned, MAX_REPORT_SECONDS, passed))
@@ -151,9 +160,10 @@ async def report_lesson(db: AsyncSession, content_id: str, user_id: str, *, posi
 
 
 async def record_quiz_submission(db: AsyncSession, course_id: UUID, student_id: UUID) -> None:
+    """The caller commits."""
     await add_activity(db, student_id, course_id, items=1)
-    await refresh_course(db, course_id, student_id)
-    await db.commit()
+    if await is_enrolled(db, course_id, student_id):  # an expired attempt may be closed after a refund
+        await refresh_course(db, course_id, student_id)
 
 
 def _streak(days: List[date], today: date) -> int:
@@ -198,8 +208,11 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         LearningActivity.studentId == student_id))).scalars().all()
     lessons_done = await db.scalar(select(func.count(ContentProgress.id)).where(
         ContentProgress.studentId == student_id, ContentProgress.completedAt.is_not(None)))
-    quizzes, average = (await db.execute(select(func.count(QuizSubmission.id), func.avg(QuizSubmission.score)).where(
-        QuizSubmission.studentId == student_id))).one()
+    best = (select(func.max(QuizSubmission.score).label("score")).where(QuizSubmission.studentId == student_id)
+            .group_by(QuizSubmission.quizId).subquery())
+    quizzes, average = (await db.execute(select(func.count(), func.avg(best.c.score)).select_from(best))).one()
+    codes = dict((await db.execute(select(Certificate.courseId, Certificate.code).where(
+        Certificate.studentId == student_id, Certificate.revokedAt.is_(None)))).all())
 
     resume = None
     active = [e for e in enrollments if e.status == EnrollmentStatus.ACTIVE.value]
@@ -225,7 +238,7 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         "courses": [{
             "courseId": str(e.courseId), "title": e.course.title,
             "instructor": f"{e.course.instructor.firstName} {e.course.instructor.lastName}",
-            "progress": float(e.progress or 0), "status": e.status,
+            "progress": float(e.progress or 0), "status": e.status, "certificateCode": codes.get(e.courseId),
         } for e in enrollments],
     }
 

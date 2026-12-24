@@ -1,16 +1,16 @@
-from typing import List, Optional, Any, Dict
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Optional
+from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.admin.settings_store import require_setting
 from app.auth.dependencies import get_current_user, RoleChecker
 from app.courses.access import require_course_manager, require_course_member
-from app.models.enums import QuizStatus
 from app.quiz.schemas import (
     CreateQuizSchema, UpdateQuizSchema, GenerateQuizSchema,
     CreateQuestionSchema, UpdateQuestionSchema, SubmitQuizSchema
 )
+from app.quiz import attempts
 from app.quiz.service import quiz_service
 
 router = APIRouter(prefix="/quizzes", tags=["Quizzes"])
@@ -201,7 +201,7 @@ async def get_quiz_submissions(
     current_user: dict = Depends(require_quiz_manager)
 ):
     """View all student submissions and results for a quiz (Faculty)."""
-    submissions = await quiz_service.get_quiz_submissions(db, quizId)
+    submissions = await attempts.list_submissions(db, await quiz_service.get_quiz(db, quizId))
     return {
         "success": True,
         "data": submissions
@@ -209,40 +209,18 @@ async def get_quiz_submissions(
 
 # ==================== Student Endpoints ====================
 
+def answers_by_question(dto: SubmitQuizSchema) -> dict:
+    return {a.questionId: a.selectedAnswer for a in dto.answers}
+
 @router.get("/course/{courseId}/published")
 async def get_course_published_quizzes(
     courseId: str,
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """List published quizzes for an enrolled course (Student)."""
+    """List published quizzes for an enrolled course, with this student's standing in each."""
     await require_course_member(db, courseId, current_user)
-    quizzes = await quiz_service.get_course_quizzes(
-        db, courseId, status_filter=QuizStatus.PUBLISHED.value
-    )
-    
-    # Check submission status for each quiz for this student
-    quizzes_data = []
-    for q in quizzes:
-        sub = await quiz_service.get_student_submission(db, str(q.id), current_user["userId"])
-        quizzes_data.append({
-            "id": str(q.id),
-            "courseId": str(q.courseId),
-            "title": q.title,
-            "description": q.description,
-            "status": q.status,
-            "timeLimitMinutes": q.timeLimitMinutes,
-            "totalQuestions": q.totalQuestions,
-            "passingScore": q.passingScore,
-            "publishedAt": q.publishedAt.isoformat() if q.publishedAt else None,
-            "hasSubmitted": sub is not None,
-            "score": sub["score"] if sub else None
-        })
-
-    return {
-        "success": True,
-        "data": quizzes_data
-    }
+    return {"success": True, "data": await attempts.course_quizzes(db, courseId, current_user["userId"])}
 
 @router.get("/{quizId}/take")
 async def get_quiz_for_taking(
@@ -250,12 +228,28 @@ async def get_quiz_for_taking(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get quiz for taking (hides answers if not yet submitted) (Student)."""
-    data = await quiz_service.get_quiz_for_student(db, quizId, current_user["userId"])
-    return {
-        "success": True,
-        "data": data
-    }
+    """Rules, past attempts and the running attempt. Questions are only included once an attempt has started."""
+    return {"success": True, "data": await attempts.overview(db, quizId, current_user["userId"])}
+
+@router.post("/{quizId}/start")
+async def start_quiz(
+    quizId: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """Start an attempt, or return the one already running. The time limit counts from the first call."""
+    return {"success": True, "data": await attempts.start(db, quizId, current_user["userId"])}
+
+@router.put("/{quizId}/answers")
+async def save_quiz_answers(
+    quizId: str,
+    dto: SubmitQuizSchema,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    """Save answers of the running attempt without handing it in."""
+    saved = await attempts.save_answers(db, quizId, current_user["userId"], answers_by_question(dto))
+    return {"success": True, "data": saved}
 
 @router.post("/{quizId}/submit")
 async def submit_quiz(
@@ -264,25 +258,6 @@ async def submit_quiz(
     db: AsyncSession = Depends(get_db),
     current_user: dict = Depends(get_current_user)
 ):
-    """Submit quiz responses (one-time submission per student) (Student)."""
-    result = await quiz_service.submit_quiz(db, quizId, current_user["userId"], dto)
-    return {
-        "success": True,
-        "message": "Quiz submitted successfully",
-        "data": result
-    }
-
-@router.get("/{quizId}/my-result")
-async def get_my_quiz_result(
-    quizId: str,
-    db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
-):
-    """Get student's own submission result for a quiz (Student)."""
-    submission = await quiz_service.get_student_submission(db, quizId, current_user["userId"])
-    if not submission:
-        raise HTTPException(status_code=404, detail="No submission found for this quiz")
-    return {
-        "success": True,
-        "data": submission
-    }
+    """Hand in the running attempt. Answers that arrive after the time limit are ignored."""
+    result = await attempts.submit(db, quizId, current_user["userId"], answers_by_question(dto))
+    return {"success": True, "message": "Quiz submitted successfully", "data": result}

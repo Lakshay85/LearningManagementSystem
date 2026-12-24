@@ -177,14 +177,17 @@ async def test_quiz_needs_enrollment_and_scores_by_points(world):
     quiz = f"/quizzes/{world.ids['quiz']}"
     answers = {"answers": [{"questionId": world.ids["hard"], "selectedAnswer": "42"},
                            {"questionId": world.ids["easy"], "selectedAnswer": "3"}]}
+    assert (await world.call("outsider", "POST", f"{quiz}/start")).status_code == 403
     assert (await world.call("outsider", "POST", f"{quiz}/submit", json=answers)).status_code == 403
     assert (await world.call("outsider", "GET", f"/quizzes/course/{world.ids['course']}/published")).status_code == 403
 
+    assert (await world.call("student", "POST", f"{quiz}/start")).status_code == 200
     r = await world.call("student", "POST", f"{quiz}/submit", json=answers)
     assert r.status_code == 200, r.text
     data = r.json()["data"]
-    assert data["totalCorrect"] == 1 and data["score"] == 75.0 and data["passed"] is True  # 3 of 4 points
-    assert (await world.call("student", "POST", f"{quiz}/submit", json=answers)).status_code == 400
+    assert data["submissions"][0]["totalCorrect"] == 1
+    assert data["bestScore"] == 75.0 and data["passed"] is True  # 3 of 4 points
+    assert (await world.call("student", "POST", f"{quiz}/submit", json=answers)).status_code == 409
 
 
 # ---------- AI ----------

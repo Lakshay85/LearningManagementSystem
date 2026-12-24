@@ -1,24 +1,21 @@
 import logging
 from typing import List, Optional, Dict, Any
 from uuid import UUID
-from datetime import datetime
 
 from sqlalchemy import select, update, delete, and_, desc, asc, func
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 
-from app.courses.access import is_enrolled
-from app.models.models import Quiz, QuizQuestion, QuizSubmission, Course
+from app.clock import utcnow
+from app.models.models import Quiz, QuizQuestion, Course
 from app.models.enums import QuizStatus
 from app.quiz.schemas import (
     CreateQuizSchema, UpdateQuizSchema, GenerateQuizSchema,
-    CreateQuestionSchema, UpdateQuestionSchema, SubmitQuizSchema
+    CreateQuestionSchema, UpdateQuestionSchema
 )
 from app.quiz.ai_generator import quiz_ai_generator
 from app.llm.providers import UsageTracker, TokenUsage
-from app.progress.service import record_quiz_submission
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +70,8 @@ class QuizService:
             status=QuizStatus.DRAFT.value,
             timeLimitMinutes=dto.timeLimitMinutes,
             passingScore=dto.passingScore,
+            maxAttempts=dto.maxAttempts,
+            shuffleQuestions=dto.shuffleQuestions,
             createdBy=user_uuid,
             totalQuestions=0
         )
@@ -132,6 +131,8 @@ class QuizService:
             status=QuizStatus.DRAFT.value,
             timeLimitMinutes=dto.timeLimitMinutes,
             passingScore=dto.passingScore,
+            maxAttempts=dto.maxAttempts,
+            shuffleQuestions=dto.shuffleQuestions,
             createdBy=user_uuid,
             totalQuestions=len(questions_data)
         )
@@ -187,16 +188,11 @@ class QuizService:
     ) -> Quiz:
         """Update quiz metadata."""
         quiz = await self.get_quiz(db, quiz_id)
-        if dto.title is not None:
-            quiz.title = dto.title
-        if dto.description is not None:
-            quiz.description = dto.description
-        if dto.timeLimitMinutes is not None:
-            quiz.timeLimitMinutes = dto.timeLimitMinutes
-        if dto.passingScore is not None:
-            quiz.passingScore = dto.passingScore
-        if dto.status is not None:
-            quiz.status = dto.status
+        changes = dto.model_dump(exclude_unset=True)
+        for name, value in changes.items():
+            # an empty value clears a limit, but these must always have one
+            if value is not None or name not in ("title", "status", "shuffleQuestions"):
+                setattr(quiz, name, value)
 
         await db.commit()
         return await self.get_quiz(db, quiz_id)
@@ -211,7 +207,7 @@ class QuizService:
             )
 
         quiz.status = QuizStatus.PUBLISHED.value
-        quiz.publishedAt = datetime.now()
+        quiz.publishedAt = utcnow()
         quiz.totalQuestions = len(quiz.questions)
 
         await db.commit()
@@ -308,246 +304,5 @@ class QuizService:
 
         await db.commit()
         return True
-
-    # ==================== Student Taking & Submitting ====================
-
-    async def get_quiz_for_student(
-        self,
-        db: AsyncSession,
-        quiz_id: str,
-        student_id: str
-    ) -> Dict[str, Any]:
-        """
-        Fetch quiz details for student taking the quiz.
-        Hides correct answers and explanations unless student has already submitted.
-        """
-        quiz = await self.get_quiz(db, quiz_id)
-        
-        # Verify student enrollment
-        student_uuid = UUID(student_id)
-        if not await is_enrolled(db, quiz.courseId, student_id):
-            raise HTTPException(status_code=403, detail="You are not enrolled in this course")
-
-        # Check existing submission
-        sub_stmt = select(QuizSubmission).where(
-            and_(
-                QuizSubmission.quizId == quiz.id,
-                QuizSubmission.studentId == student_uuid
-            )
-        )
-        sub_res = await db.execute(sub_stmt)
-        submission = sub_res.scalar_one_or_none()
-
-        questions_output = []
-        if submission:
-            # Student already submitted: show full review
-            for q in quiz.questions:
-                questions_output.append({
-                    "id": str(q.id),
-                    "quizId": str(q.quizId),
-                    "questionText": q.questionText,
-                    "options": q.options,
-                    "correctAnswer": q.correctAnswer,
-                    "explanation": q.explanation,
-                    "order": q.order,
-                    "points": q.points
-                })
-            sub_dict = {
-                "id": str(submission.id),
-                "score": float(submission.score),
-                "totalCorrect": submission.totalCorrect,
-                "totalQuestions": submission.totalQuestions,
-                "answers": submission.answers,
-                "submittedAt": submission.submittedAt.isoformat() if submission.submittedAt else None
-            }
-        else:
-            # Not submitted yet: exclude correctAnswer and explanation
-            for q in quiz.questions:
-                questions_output.append({
-                    "id": str(q.id),
-                    "quizId": str(q.quizId),
-                    "questionText": q.questionText,
-                    "options": q.options,
-                    "order": q.order,
-                    "points": q.points
-                })
-            sub_dict = None
-
-        return {
-            "id": str(quiz.id),
-            "courseId": str(quiz.courseId),
-            "title": quiz.title,
-            "description": quiz.description,
-            "status": quiz.status,
-            "timeLimitMinutes": quiz.timeLimitMinutes,
-            "totalQuestions": quiz.totalQuestions,
-            "passingScore": quiz.passingScore,
-            "publishedAt": quiz.publishedAt.isoformat() if quiz.publishedAt else None,
-            "createdAt": quiz.createdAt.isoformat() if quiz.createdAt else None,
-            "questions": questions_output,
-            "hasSubmitted": submission is not None,
-            "submission": sub_dict
-        }
-
-    async def submit_quiz(
-        self,
-        db: AsyncSession,
-        quiz_id: str,
-        student_id: str,
-        dto: SubmitQuizSchema
-    ) -> Dict[str, Any]:
-        """
-        Grade answers and record student submission.
-        Enforces one submission per student per quiz.
-        """
-        quiz = await self.get_quiz(db, quiz_id)
-        if quiz.status != QuizStatus.PUBLISHED.value:
-            raise HTTPException(status_code=400, detail="This quiz is not currently open for submissions")
-        if not await is_enrolled(db, quiz.courseId, student_id):
-            raise HTTPException(status_code=403, detail="You are not enrolled in this course")
-
-        student_uuid = UUID(student_id)
-
-        # Check existing submission
-        sub_stmt = select(QuizSubmission).where(
-            and_(
-                QuizSubmission.quizId == quiz.id,
-                QuizSubmission.studentId == student_uuid
-            )
-        )
-        existing = (await db.execute(sub_stmt)).scalar_one_or_none()
-        if existing:
-            raise HTTPException(status_code=400, detail="You have already submitted this quiz")
-
-        total_questions = len(quiz.questions)
-        total_correct = 0
-        earned_points = 0
-        total_points = 0
-        answers_graded = []
-
-        # Create answer lookup
-        submitted_answers = {a.questionId: a.selectedAnswer for a in dto.answers}
-
-        for q in quiz.questions:
-            q_id = str(q.id)
-            selected = submitted_answers.get(q_id, "")
-            is_correct = (selected.strip().lower() == q.correctAnswer.strip().lower()) if selected else False
-            points = q.points if q.points is not None else 1
-            total_points += points
-            if is_correct:
-                total_correct += 1
-                earned_points += points
-
-            answers_graded.append({
-                "questionId": q_id,
-                "questionText": q.questionText,
-                "options": q.options,
-                "selectedAnswer": selected,
-                "correctAnswer": q.correctAnswer,
-                "explanation": q.explanation,
-                "isCorrect": is_correct,
-                "points": points if is_correct else 0
-            })
-
-        score_percentage = round((earned_points / max(1, total_points)) * 100, 2)
-
-        submission = QuizSubmission(
-            quizId=quiz.id,
-            studentId=student_uuid,
-            score=score_percentage,
-            totalCorrect=total_correct,
-            totalQuestions=total_questions,
-            answers=answers_graded,
-            submittedAt=datetime.now()
-        )
-        db.add(submission)
-        try:
-            await db.commit()
-        except IntegrityError:  # the same quiz submitted twice at the same moment
-            await db.rollback()
-            raise HTTPException(status_code=400, detail="You have already submitted this quiz")
-        await db.refresh(submission)
-        await record_quiz_submission(db, quiz.courseId, student_uuid)
-
-        return {
-            "id": str(submission.id),
-            "quizId": str(submission.quizId),
-            "studentId": str(submission.studentId),
-            "score": float(submission.score),
-            "totalCorrect": submission.totalCorrect,
-            "totalQuestions": submission.totalQuestions,
-            "passed": (score_percentage >= quiz.passingScore) if quiz.passingScore is not None else None,
-            "answers": submission.answers,
-            "submittedAt": submission.submittedAt.isoformat()
-        }
-
-    async def get_quiz_submissions(
-        self,
-        db: AsyncSession,
-        quiz_id: str
-    ) -> List[Dict[str, Any]]:
-        """Get all student submissions for a quiz (for faculty review)."""
-        quiz = await self.get_quiz(db, quiz_id)
-        stmt = (
-            select(QuizSubmission)
-            .where(QuizSubmission.quizId == quiz.id)
-            .options(selectinload(QuizSubmission.student))
-            .order_by(desc(QuizSubmission.submittedAt))
-        )
-        res = await db.execute(stmt)
-        submissions = res.scalars().all()
-
-        output = []
-        for s in submissions:
-            student_name = f"{s.student.firstName} {s.student.lastName}" if s.student else "Unknown Student"
-            student_email = s.student.email if s.student else ""
-            output.append({
-                "id": str(s.id),
-                "quizId": str(s.quizId),
-                "studentId": str(s.studentId),
-                "studentName": student_name,
-                "studentEmail": student_email,
-                "score": float(s.score),
-                "totalCorrect": s.totalCorrect,
-                "totalQuestions": s.totalQuestions,
-                "answers": s.answers,
-                "submittedAt": s.submittedAt.isoformat() if s.submittedAt else None
-            })
-        return output
-
-    async def get_student_submission(
-        self,
-        db: AsyncSession,
-        quiz_id: str,
-        student_id: str
-    ) -> Optional[Dict[str, Any]]:
-        """Fetch a student's own submission for a quiz."""
-        try:
-            q_uuid = UUID(quiz_id)
-            s_uuid = UUID(student_id)
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid ID format")
-
-        stmt = select(QuizSubmission).where(
-            and_(
-                QuizSubmission.quizId == q_uuid,
-                QuizSubmission.studentId == s_uuid
-            )
-        )
-        res = await db.execute(stmt)
-        submission = res.scalar_one_or_none()
-        if not submission:
-            return None
-
-        return {
-            "id": str(submission.id),
-            "quizId": str(submission.quizId),
-            "studentId": str(submission.studentId),
-            "score": float(submission.score),
-            "totalCorrect": submission.totalCorrect,
-            "totalQuestions": submission.totalQuestions,
-            "answers": submission.answers,
-            "submittedAt": submission.submittedAt.isoformat() if submission.submittedAt else None
-        }
 
 quiz_service = QuizService()

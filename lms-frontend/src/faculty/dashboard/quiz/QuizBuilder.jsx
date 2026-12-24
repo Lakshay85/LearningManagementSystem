@@ -33,6 +33,9 @@ export default function QuizBuilder({ quizId, setActiveTab, setViewingQuizId }) 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [passingScore, setPassingScore] = useState(60);
+  const [timeLimit, setTimeLimit] = useState("");
+  const [maxAttempts, setMaxAttempts] = useState("1");
+  const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
 
   // Sub-views & modals
@@ -53,7 +56,10 @@ export default function QuizBuilder({ quizId, setActiveTab, setViewingQuizId }) 
       setQuiz(data);
       setTitle(data.title || "");
       setDescription(data.description || "");
-      setPassingScore(data.passingScore || 60);
+      setPassingScore(data.passingScore ?? 60);
+      setTimeLimit(data.timeLimitMinutes ? String(data.timeLimitMinutes) : "");
+      setMaxAttempts(data.maxAttempts ? String(data.maxAttempts) : "");
+      setShuffleQuestions(Boolean(data.shuffleQuestions));
     } catch (err) {
       console.error("Error fetching quiz:", err);
       setError("Failed to load quiz. Please try again.");
@@ -105,13 +111,16 @@ export default function QuizBuilder({ quizId, setActiveTab, setViewingQuizId }) 
       await facultyApi.updateQuiz(quizId, {
         title: title.trim(),
         description: description.trim() || null,
-        passingScore: Number(passingScore) || null,
+        passingScore: passingScore === "" ? null : Number(passingScore),
+        timeLimitMinutes: timeLimit === "" ? null : Number(timeLimit),
+        maxAttempts: maxAttempts === "" ? null : Number(maxAttempts),
+        shuffleQuestions,
       });
       setSuccessMsg("Quiz details updated successfully.");
       setTimeout(() => setSuccessMsg(""), 3000);
       fetchQuiz();
     } catch (err) {
-      setError(err?.response?.data?.detail || "Failed to update quiz metadata.");
+      setError(err?.message || "Failed to save the quiz settings.");
     } finally {
       setSavingMeta(false);
     }
@@ -205,7 +214,7 @@ export default function QuizBuilder({ quizId, setActiveTab, setViewingQuizId }) 
         fetchQuiz();
       }
     } catch (err) {
-      alert(err?.response?.data?.detail || `Failed to ${confirmAction.type}`);
+      alert(err?.message || `Failed to ${confirmAction.type}`);
     } finally {
       setActionLoading(false);
       setConfirmAction(null);
@@ -344,8 +353,46 @@ export default function QuizBuilder({ quizId, setActiveTab, setViewingQuizId }) 
                 onChange={(e) => setPassingScore(e.target.value)}
                 className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500"
               />
-              <p className="text-[11px] text-gray-400 mt-1">Minimum score required to earn credit</p>
+              <p className="text-xs text-gray-500 mt-1">Needed for the course certificate</p>
             </div>
+            <div>
+              <label htmlFor="quiz-time-limit" className="block text-xs font-semibold text-gray-700 mb-1">Time limit (minutes)</label>
+              <input
+                id="quiz-time-limit"
+                type="number"
+                min={1}
+                max={600}
+                value={timeLimit}
+                onChange={(e) => setTimeLimit(e.target.value)}
+                placeholder="No limit"
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500"
+              />
+            </div>
+            <div>
+              <label htmlFor="quiz-attempts" className="block text-xs font-semibold text-gray-700 mb-1">Attempts per student</label>
+              <input
+                id="quiz-attempts"
+                type="number"
+                min={1}
+                max={20}
+                value={maxAttempts}
+                onChange={(e) => setMaxAttempts(e.target.value)}
+                placeholder="Unlimited"
+                className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500"
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Students can retake until they pass. They see the correct answers only after that, or when no attempts are left.
+              </p>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-gray-700">
+              <input
+                type="checkbox"
+                checked={shuffleQuestions}
+                onChange={(e) => setShuffleQuestions(e.target.checked)}
+                className="size-4 accent-emerald-600"
+              />
+              Shuffle questions and options
+            </label>
 
             <div className="pt-3">
               <button

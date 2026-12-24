@@ -1,7 +1,7 @@
 import uuid
 from sqlalchemy import (
     Column, Integer, String, Boolean, DateTime, ForeignKey, 
-    Numeric, Text, Date, Index, UniqueConstraint, func
+    Numeric, Text, Date, Index, UniqueConstraint, CheckConstraint, func
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB, ENUM as pgEnum
 from sqlalchemy.orm import relationship as orm_relationship
@@ -265,6 +265,8 @@ class Quiz(Base):
     timeLimitMinutes = Column(Integer, nullable=True)
     totalQuestions = Column(Integer, default=0)
     passingScore = Column(Integer, nullable=True)
+    maxAttempts = Column(Integer, nullable=True, default=1, server_default='1')  # None = unlimited
+    shuffleQuestions = Column(Boolean, nullable=False, default=False, server_default='false')
     createdBy = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
     publishedAt = Column(DateTime, nullable=True)
     createdAt = Column(DateTime, server_default=func.now())
@@ -313,15 +315,36 @@ class QuizSubmission(Base):
     totalCorrect = Column(Integer, nullable=False)
     totalQuestions = Column(Integer, nullable=False)
     answers = Column(JSONB, nullable=False)
+    attemptNumber = Column(Integer, nullable=False, default=1, server_default='1')
+    startedAt = Column(DateTime, nullable=True)
     submittedAt = Column(DateTime, server_default=func.now())
 
     quiz = orm_relationship("Quiz", back_populates="submissions")
     student = orm_relationship("User")
 
     __table_args__ = (
-        UniqueConstraint('quizId', 'studentId', name='uq_quiz_submissions_quiz_student'),
+        UniqueConstraint('quizId', 'studentId', 'attemptNumber', name='uq_quiz_submissions_attempt'),
         Index('ix_quiz_submissions_quizId_studentId', 'quizId', 'studentId'),
         {'extend_existing': True}
+    )
+
+
+class QuizAttempt(Base):
+    """A started quiz. Closed by a QuizSubmission with the same number."""
+    __tablename__ = 'quiz_attempts'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    quizId = Column(UUID(as_uuid=True), ForeignKey('quizzes.id', ondelete='CASCADE'), nullable=False)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
+    number = Column(Integer, nullable=False)
+    questionIds = Column(JSONB, nullable=False)  # the order this student sees
+    answers = Column(JSONB, nullable=False, default=dict, server_default='{}')  # saved while working
+    startedAt = Column(DateTime, nullable=False)
+    expiresAt = Column(DateTime, nullable=True)
+    submittedAt = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint('quizId', 'studentId', 'number', name='uq_quiz_attempts_number'),
     )
 
 
@@ -418,6 +441,45 @@ class LearningActivity(Base):
     __table_args__ = (
         UniqueConstraint('studentId', 'courseId', 'day', name='uq_learning_activity_student_course_day'),
         Index('ix_learning_activity_courseId_day', 'courseId', 'day'),
+    )
+
+
+class Certificate(Base):
+    """Names are copied, so a certificate still reads as issued after a rename or a deleted course."""
+    __tablename__ = 'certificates'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code = Column(String(20), unique=True, nullable=False)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='SET NULL'), nullable=True)
+    studentName = Column(String, nullable=False)
+    courseTitle = Column(String, nullable=False)
+    instructorName = Column(String, nullable=False)
+    issuedAt = Column(DateTime, nullable=False)
+    revokedAt = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint('studentId', 'courseId', name='uq_certificates_student_course'),
+    )
+
+
+class CourseReview(Base):
+    __tablename__ = 'course_reviews'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    rating = Column(Integer, nullable=False)
+    comment = Column(Text, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+    updatedAt = Column(DateTime, nullable=False)
+
+    student = orm_relationship("User")
+
+    __table_args__ = (
+        UniqueConstraint('courseId', 'studentId', name='uq_course_reviews_course_student'),
+        CheckConstraint('rating BETWEEN 1 AND 5', name='ck_course_reviews_rating'),
+        Index('ix_course_reviews_courseId_updatedAt', 'courseId', 'updatedAt'),
     )
 
 

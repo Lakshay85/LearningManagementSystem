@@ -23,7 +23,10 @@ import {
   Globe,
 } from "lucide-react";
 import facultyApi from "../../utils/facultyApi";
+import CourseRating from "../../components/common/CourseRating";
 import CustomSelect from "../../components/common/CustomSelect";
+import Modal from "../../components/common/Modal";
+import CourseReviews from "../../student/components/reviews/CourseReviews";
 
 // Grid Pattern SVG component
 const GridPattern = () => (
@@ -67,6 +70,7 @@ const StatusBadge = ({ status }) => {
 const CourseCard = ({ course, onEdit, onDelete, onView, onStatusChange }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const [showReviews, setShowReviews] = useState(false);
 
   const statusOptions = [
     { value: "draft", label: "Draft", icon: FileEdit, color: "text-slate-600" },
@@ -241,7 +245,19 @@ const CourseCard = ({ course, onEdit, onDelete, onView, onStatusChange }) => {
             <FileText className="w-[18px] h-[18px] mr-1.5" />
             <span className="text-sm font-medium">{course.totalDocuments || 0} docs</span>
           </div>
+          <button
+            onClick={() => setShowReviews(true)}
+            aria-label={`Reviews of ${course.title}`}
+            className="hover:underline"
+          >
+            <CourseRating course={course} />
+          </button>
         </div>
+        {showReviews && (
+          <Modal title={`Reviews of ${course.title}`} onClose={() => setShowReviews(false)}>
+            <CourseReviews courseId={course.id} />
+          </Modal>
+        )}
 
         {/* Category & Level */}
         <div className="flex gap-2 mb-8">

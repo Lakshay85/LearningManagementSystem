@@ -103,6 +103,16 @@ const CourseProgressList = ({ courses, onOpenCourse, onBrowseCourses }) => {
               />
             </span>
           </button>
+          {course.certificateCode && (
+            <a
+              href={`/certificate/${course.certificateCode}`}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-block ml-3 mb-2 text-xs font-semibold text-emerald-700 hover:underline"
+            >
+              View certificate
+            </a>
+          )}
         </li>
       ))}
     </ul>

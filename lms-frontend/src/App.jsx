@@ -12,6 +12,7 @@ import LandingPage from "./components/LandingPage";
 import StudentDashboard from "./student/dashboard/StudentDashboard";
 import FacultyDashboard from "./faculty/dashboard/FacultyDashboard";
 import AdminDashboard from "./admin/dashboard/AdminDashboard";
+import CertificatePage from "./components/CertificatePage";
 import LmsLogo from "./components/common/LmsLogo";
 
 /**
@@ -157,6 +158,8 @@ const AppRoutes = () => {
           </PublicRoute>
         }
       />
+      {/* Open to everyone, signed in or not: this is how a certificate is checked */}
+      <Route path="/certificate/:code" element={<CertificatePage />} />
       <Route
         path="/dashboard"
         element={

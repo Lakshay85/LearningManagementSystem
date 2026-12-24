@@ -3,7 +3,6 @@ import {
   BookOpen,
   Clock,
   Users,
-  Star,
   FileText,
   Video,
   Search,
@@ -15,6 +14,7 @@ import {
 } from "lucide-react";
 import studentApi from "../../utils/studentApi";
 import CourseContentPreview from "./CourseContentPreview";
+import CourseRating from "../../components/common/CourseRating";
 import CustomSelect from "../../components/common/CustomSelect";
 
 const COURSE_CATEGORIES = [
@@ -143,17 +143,7 @@ const CourseCard = ({ course, onViewContent }) => {
 
         {/* Rating & Enrollment */}
         <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-          <div className="flex items-center gap-1">
-            <Star className="w-4 h-4 text-yellow-400 fill-current" />
-            <span className="font-medium text-gray-900">
-              {course.averageRating
-                ? parseFloat(course.averageRating).toFixed(1)
-                : "N/A"}
-            </span>
-            <span className="text-gray-400 text-sm">
-              ({course.ratingCount || 0})
-            </span>
-          </div>
+          <CourseRating course={course} />
           <div className="flex items-center gap-1 text-gray-500">
             <Users className="w-4 h-4" />
             <span className="text-sm">

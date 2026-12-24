@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Optional, Union, BinaryIO
 import aiofiles
 
+from app.clock import utcnow
 from app.config import settings
 
 
@@ -202,7 +203,7 @@ class ImageKitStorageProvider:
         return {
             "size": 0,
             "mimeType": "application/octet-stream",
-            "lastModified": datetime.now(),
+            "lastModified": utcnow(),
         }
 
     def get_public_url(self, path: str) -> str:

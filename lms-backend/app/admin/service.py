@@ -1,12 +1,13 @@
 import logging
 from typing import List, Optional, Dict, Any
 from uuid import UUID
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from sqlalchemy import select, update, delete, func, and_, or_, desc
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
+from app.clock import local_offset, start_of_month, start_of_today, to_iso
 from app.models.models import (
     User, Student, Teacher, Admin, Course, CourseEnrollment,
     Document, Video, Quiz, QuizQuestion, QuizSubmission,
@@ -84,8 +85,8 @@ class AdminService:
         total_enrollments = await db.scalar(select(func.count(CourseEnrollment.id))) or 0
 
         # LLM stats
-        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        today_start = start_of_today()
+        month_start = start_of_month()
 
         llm_calls_today = await db.scalar(
             select(func.count(LLMUsageLog.id)).where(LLMUsageLog.createdAt >= today_start)
@@ -121,7 +122,7 @@ class AdminService:
                 "targetType": log.targetType,
                 "targetId": log.targetId,
                 "details": log.details,
-                "createdAt": log.createdAt.isoformat() if log.createdAt else None
+                "createdAt": to_iso(log.createdAt)
             })
 
         return {
@@ -165,7 +166,7 @@ class AdminService:
         page: int = 1,
         limit: int = 20
     ) -> dict:
-        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        today_start = start_of_today()
         
         query = select(User)
         conditions = []
@@ -220,8 +221,8 @@ class AdminService:
                 "llmDailyLimit": u.llmDailyLimit,
                 "llmMonthlyLimit": u.llmMonthlyLimit,
                 "todayLLMCalls": today_calls_map.get(u.id, 0),
-                "lastLogin": u.lastLogin.isoformat() if u.lastLogin else None,
-                "createdAt": u.createdAt.isoformat() if u.createdAt else None
+                "lastLogin": to_iso(u.lastLogin),
+                "createdAt": to_iso(u.createdAt)
             })
 
         return {
@@ -275,8 +276,8 @@ class AdminService:
             }
 
         # LLM stats
-        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        today_start = start_of_today()
+        month_start = start_of_month()
 
         calls_today = await db.scalar(
             select(func.count(LLMUsageLog.id)).where(and_(LLMUsageLog.userId == uid, LLMUsageLog.createdAt >= today_start))
@@ -299,7 +300,7 @@ class AdminService:
             "promptTokens": l.promptTokens,
             "completionTokens": l.completionTokens,
             "totalTokens": l.totalTokens,
-            "createdAt": l.createdAt.isoformat() if l.createdAt else None
+            "createdAt": to_iso(l.createdAt)
         } for l in logs_res.scalars().all()]
 
         return {
@@ -313,8 +314,8 @@ class AdminService:
             "status": user.status.value if hasattr(user.status, 'value') else user.status,
             "llmDailyLimit": user.llmDailyLimit,
             "llmMonthlyLimit": user.llmMonthlyLimit,
-            "createdAt": user.createdAt.isoformat() if user.createdAt else None,
-            "lastLogin": user.lastLogin.isoformat() if user.lastLogin else None,
+            "createdAt": to_iso(user.createdAt),
+            "lastLogin": to_iso(user.lastLogin),
             "roleDetails": role_details,
             "llmStats": {
                 "callsToday": calls_today,
@@ -644,8 +645,8 @@ class AdminService:
                 "instructorName": instructor_name,
                 "instructorEmail": email,
                 "thumbnailUrl": c.thumbnailUrl,
-                "createdAt": c.createdAt.isoformat() if c.createdAt else None,
-                "publishedAt": c.publishedAt.isoformat() if c.publishedAt else None
+                "createdAt": to_iso(c.createdAt),
+                "publishedAt": to_iso(c.publishedAt)
             })
 
         return {
@@ -724,7 +725,7 @@ class AdminService:
                 "cdnUrl": d.cdnUrl,
                 "uploaderName": uploader_name,
                 "uploaderEmail": email,
-                "createdAt": d.createdAt.isoformat() if d.createdAt else None
+                "createdAt": to_iso(d.createdAt)
             })
 
         return {
@@ -803,7 +804,7 @@ class AdminService:
                 "thumbnailPath": v.thumbnailPath,
                 "uploaderName": uploader_name,
                 "uploaderEmail": email,
-                "createdAt": v.createdAt.isoformat() if v.createdAt else None
+                "createdAt": to_iso(v.createdAt)
             })
 
         return {
@@ -894,7 +895,7 @@ class AdminService:
                 "submissionsCount": subs_count,
                 "creatorName": creator_name,
                 "creatorEmail": email,
-                "createdAt": q.createdAt.isoformat() if q.createdAt else None
+                "createdAt": to_iso(q.createdAt)
             })
 
         return {
@@ -939,9 +940,7 @@ class AdminService:
     # 7. LLM Usage Analytics
     # -------------------------------------------------------------
     async def get_llm_usage_overview(self, db: AsyncSession) -> dict:
-        now = datetime.now()
-        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        today_start, month_start = start_of_today(), start_of_month()
         thirty_days_ago = today_start - timedelta(days=29)
 
         calls_today = await db.scalar(
@@ -969,7 +968,7 @@ class AdminService:
 
         # 30-day trend
         trend_res = await db.execute(
-            select(func.date_trunc('day', LLMUsageLog.createdAt).label("day"), func.count(LLMUsageLog.id))
+            select(func.date_trunc('day', LLMUsageLog.createdAt + local_offset()).label("day"), func.count(LLMUsageLog.id))
             .where(LLMUsageLog.createdAt >= thirty_days_ago)
             .group_by("day")
             .order_by("day")
@@ -977,7 +976,7 @@ class AdminService:
         trend_map = {d.strftime("%Y-%m-%d"): c for d, c in trend_res.all()}
         trend_30_days = []
         for i in range(30):
-            day_str = (thirty_days_ago + timedelta(days=i)).strftime("%Y-%m-%d")
+            day_str = (thirty_days_ago + local_offset() + timedelta(days=i)).strftime("%Y-%m-%d")
             trend_30_days.append({
                 "date": day_str,
                 "calls": trend_map.get(day_str, 0)
@@ -1023,8 +1022,8 @@ class AdminService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-        month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        today_start = start_of_today()
+        month_start = start_of_month()
 
         today_calls = await db.scalar(
             select(func.count(LLMUsageLog.id)).where(and_(LLMUsageLog.userId == uid, LLMUsageLog.createdAt >= today_start))
@@ -1046,7 +1045,7 @@ class AdminService:
             "promptTokens": l.promptTokens,
             "completionTokens": l.completionTokens,
             "totalTokens": l.totalTokens,
-            "createdAt": l.createdAt.isoformat() if l.createdAt else None
+            "createdAt": to_iso(l.createdAt)
         } for l in logs_res.scalars().all()]
 
         return {
@@ -1108,7 +1107,7 @@ class AdminService:
                 "targetId": log.targetId,
                 "details": log.details,
                 "ipAddress": log.ipAddress,
-                "createdAt": log.createdAt.isoformat() if log.createdAt else None
+                "createdAt": to_iso(log.createdAt)
             })
 
         return {

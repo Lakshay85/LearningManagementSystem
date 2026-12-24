@@ -9,7 +9,7 @@ from app.database import get_db
 from app.auth.dependencies import get_current_user, require_faculty
 from app.courses.schemas import (
     CreateCourseSchema, UpdateCourseSchema, CreateSectionSchema,
-    UpdateSectionSchema, CreateContentSchema, UploadDocumentSchema
+    UpdateSectionSchema, CreateContentSchema, UpdateContentSchema, UploadDocumentSchema
 )
 from app.courses.service import CourseService
 
@@ -250,6 +250,25 @@ async def upload_multiple_documents(
         files=files,
         titles=titles_list
     )
+
+
+@router.patch("/content/{contentId}", status_code=status.HTTP_200_OK)
+async def update_content(
+    contentId: str,
+    dto: UpdateContentSchema,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    return await course_service.update_content(db, contentId, current_user, dto)
+
+
+@router.get("/content/{contentId}/preview", status_code=status.HTTP_200_OK)
+async def get_content_preview(
+    contentId: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: dict = Depends(get_current_user)
+):
+    return await course_service.get_preview(db, contentId)
 
 
 @router.delete("/content/{contentId}", status_code=status.HTTP_200_OK)

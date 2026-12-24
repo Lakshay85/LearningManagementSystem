@@ -62,6 +62,10 @@ class CreateContentSchema(BaseModel):
     quizId: Optional[str] = None
     textContent: Optional[str] = None
 
+class UpdateContentSchema(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    isPreview: Optional[bool] = None
+
 class UploadDocumentSchema(BaseModel):
     title: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = None

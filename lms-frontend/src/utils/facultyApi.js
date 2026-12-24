@@ -418,6 +418,18 @@ const facultyApi = {
   },
 
   /**
+   * Change a lesson's title, or whether it is a free preview
+   * @param {string} contentId - Content ID
+   * @param {object} changes - { title, isPreview }
+   */
+  updateContent: async (contentId, changes) => {
+    return await apiClient(`/courses/content/${contentId}`, {
+      method: "PATCH",
+      data: changes,
+    });
+  },
+
+  /**
    * Delete content
    * @param {string} contentId - Content ID
    * @returns {Promise} - Deletion confirmation

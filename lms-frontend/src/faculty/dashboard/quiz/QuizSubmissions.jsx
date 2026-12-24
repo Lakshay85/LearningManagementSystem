@@ -14,6 +14,7 @@ import {
   Loader2
 } from "lucide-react";
 import facultyApi from "../../../utils/facultyApi";
+import { formatLearningTime } from "../../../utils/formatTime";
 
 export default function QuizSubmissions({ quizId, setActiveTab }) {
   const [quiz, setQuiz] = useState(null);
@@ -55,20 +56,18 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
     );
   }
 
-  // Calculate statistics
+  // Statistics use each student's best attempt, so retakes do not drag the average down
+  const bestByStudent = new Map();
+  submissions.forEach((submission) => {
+    const best = bestByStudent.get(submission.studentId);
+    if (!best || submission.score > best.score) bestByStudent.set(submission.studentId, submission);
+  });
+  const best = [...bestByStudent.values()];
+  const average = (values) => (values.length ? Math.round(values.reduce((sum, v) => sum + v, 0) / values.length) : 0);
   const totalSubmissions = submissions.length;
-  const avgScore =
-    totalSubmissions > 0
-      ? Math.round(
-          submissions.reduce((acc, curr) => acc + Number(curr.score), 0) /
-            totalSubmissions
-        )
-      : 0;
-
-  const passingScore = quiz?.passingScore || 60;
-  const passedCount = submissions.filter((s) => Number(s.score) >= passingScore).length;
-  const passRate =
-    totalSubmissions > 0 ? Math.round((passedCount / totalSubmissions) * 100) : 0;
+  const avgScore = average(best.map((submission) => submission.score));
+  const passRate = average(best.map((submission) => (submission.passed ? 100 : 0)));
+  const passingScore = quiz?.passingScore ?? 60;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-12 animate-fadeIn">
@@ -109,8 +108,9 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
             <Users className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Total Attempts</span>
-            <div className="text-2xl font-black text-gray-900 mt-0.5">{totalSubmissions}</div>
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Students</span>
+            <div className="text-2xl font-black text-gray-900 mt-0.5">{best.length}</div>
+            <span className="text-xs text-gray-500">{totalSubmissions} {totalSubmissions === 1 ? "attempt" : "attempts"}</span>
           </div>
         </div>
 
@@ -119,7 +119,7 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
             <BarChart2 className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Average Score</span>
+            <span className="text-xs font-bold uppercase tracking-wider text-gray-400">Average Best Score</span>
             <div className="text-2xl font-black text-emerald-600 mt-0.5">{avgScore}%</div>
           </div>
         </div>
@@ -157,16 +157,18 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
               <thead className="bg-gray-50/75 border-b border-gray-100 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 <tr>
                   <th className="px-6 py-3">Student</th>
+                  <th className="px-6 py-3">Attempt</th>
                   <th className="px-6 py-3">Score</th>
                   <th className="px-6 py-3">Correct Answers</th>
                   <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3">Time Taken</th>
                   <th className="px-6 py-3">Submitted At</th>
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {submissions.map((sub) => {
-                  const isPass = Number(sub.score) >= passingScore;
+                  const isPass = sub.passed;
                   return (
                     <tr key={sub.id} className="hover:bg-gray-50/60 transition-colors">
                       <td className="px-6 py-4">
@@ -180,6 +182,7 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
                           </div>
                         </div>
                       </td>
+                      <td className="px-6 py-4 text-gray-600">{sub.attemptNumber}</td>
                       <td className="px-6 py-4">
                         <span className="font-extrabold text-base text-gray-900">{sub.score}%</span>
                       </td>
@@ -204,6 +207,9 @@ export default function QuizSubmissions({ quizId, setActiveTab }) {
                             </>
                           )}
                         </span>
+                      </td>
+                      <td className="px-6 py-4 text-xs text-gray-500">
+                        {sub.secondsTaken === null ? "—" : formatLearningTime(sub.secondsTaken)}
                       </td>
                       <td className="px-6 py-4 text-xs text-gray-500">
                         {sub.submittedAt ? new Date(sub.submittedAt).toLocaleString() : "—"}

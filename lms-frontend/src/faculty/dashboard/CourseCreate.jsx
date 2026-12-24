@@ -341,6 +341,21 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
     );
   }, []);
 
+  const togglePreview = useCallback((sectionId, contentId) => {
+    setSections((prev) =>
+      prev.map((section) =>
+        section.id === sectionId
+          ? {
+            ...section,
+            contents: section.contents.map((c) =>
+              c.id === contentId ? { ...c, isPreview: !c.isPreview } : c
+            ),
+          }
+          : section
+      )
+    );
+  }, []);
+
   // Handle file drop for section
   const handleFileDrop = useCallback(
     (sectionId, e) => {
@@ -502,10 +517,23 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
             }
           }
 
-          // Upload only new content (items with file property)
           for (const content of section.contents) {
-            // Skip if no file (existing content)
-            if (!content.file) continue;
+            // Existing lesson: save what changed. New ones have a file to upload.
+            if (!content.file) {
+              const original = editingCourse.sections
+                ?.flatMap((s) => s.contents)
+                .find((c) => c.id === content.id);
+              if (
+                original &&
+                (original.title !== content.title || Boolean(original.isPreview) !== Boolean(content.isPreview))
+              ) {
+                await facultyApi.updateContent(content.id, {
+                  title: content.title.trim() || original.title,
+                  isPreview: Boolean(content.isPreview),
+                });
+              }
+              continue;
+            }
 
             if (content.type === "video") {
               try {
@@ -535,6 +563,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                 await facultyApi.addContent(targetSectionId, {
                   title: content.title,
                   videoId: videoId,
+                  isPreview: Boolean(content.isPreview),
                 });
 
                 setSections((prev) =>
@@ -573,6 +602,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                 const formData = new FormData();
                 formData.append("file", content.file);
                 formData.append("title", content.title);
+                formData.append("isPreview", Boolean(content.isPreview));
 
                 await facultyApi.uploadDocument(
                   targetSectionId,
@@ -665,6 +695,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                 await facultyApi.addContent(createdSection.id, {
                   title: content.title,
                   videoId: videoId,
+                  isPreview: Boolean(content.isPreview),
                 });
 
                 setSections((prev) =>
@@ -703,6 +734,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                 const formData = new FormData();
                 formData.append("file", content.file);
                 formData.append("title", content.title);
+                formData.append("isPreview", Boolean(content.isPreview));
 
                 await facultyApi.uploadDocument(
                   createdSection.id,
@@ -1264,9 +1296,23 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
                                 }
                                 className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500"
                               />
-                              <span className="text-xs text-gray-500">
-                                {formatFileSize(content.size)}
-                              </span>
+                              {content.size > 0 && (
+                                <span className="text-xs text-gray-500">
+                                  {formatFileSize(content.size)}
+                                </span>
+                              )}
+                              <label
+                                className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap cursor-pointer"
+                                title="Anyone signed in can open this lesson before enrolling"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={Boolean(content.isPreview)}
+                                  onChange={() => togglePreview(section.id, content.id)}
+                                  className="size-4 accent-indigo-600"
+                                />
+                                Free preview
+                              </label>
                               {uploadProgress[content.id] !== undefined && (
                                 <div className="w-20 bg-gray-200 rounded-full h-2">
                                   <div

@@ -10,7 +10,10 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.orm.attributes import set_committed_value
 from fastapi import HTTPException, status
 
-from app.courses.access import ENROLLED_STATUSES, can_open_attachment, is_enrolled
+from app.clock import utcnow
+from app.courses.access import (
+    ENROLLED_STATUSES, can_open_attachment, is_enrolled, parse_id, require_course_manager
+)
 from app.models.models import Course, CourseSection, CourseContent, CourseEnrollment, Document, User, Video
 from app.models.enums import ContentType, DocumentType, DocumentVisibility, CourseStatus, CourseVisibility, EnrollmentStatus
 from app.storage.service import storage_service
@@ -84,7 +87,7 @@ class CourseService:
                     description=course.description,
                     instructorId=str(course.instructorId),
                     category=course.category,
-                    createdAt=course.createdAt or datetime.now()
+                    createdAt=course.createdAt or utcnow()
                 )
             )
         except Exception as e:
@@ -210,7 +213,7 @@ class CourseService:
             setattr(course, key, value)
 
         if new_status == CourseStatus.PUBLISHED and old_status != CourseStatus.PUBLISHED:
-            course.publishedAt = datetime.now()
+            course.publishedAt = utcnow()
 
         await db.commit()
         await db.refresh(course)
@@ -223,7 +226,7 @@ class CourseService:
                         courseId=str(course.id),
                         title=course.title,
                         instructorId=str(course.instructorId),
-                        publishedAt=course.publishedAt or datetime.now()
+                        publishedAt=course.publishedAt or utcnow()
                     )
                 )
             except Exception as e:
@@ -237,7 +240,7 @@ class CourseService:
                     title=course.title,
                     description=course.description,
                     status=course.status,
-                    updatedAt=course.updatedAt or datetime.now()
+                    updatedAt=course.updatedAt or utcnow()
                 )
             )
         except Exception as e:
@@ -553,7 +556,7 @@ class CourseService:
                     VideoLinkedToCourseEvent(
                         videoId=dto.videoId,
                         courseId=str(section.courseId),
-                        linkedAt=datetime.now()
+                        linkedAt=utcnow()
                     )
                 )
             except Exception as e:
@@ -701,7 +704,7 @@ class CourseService:
                     fileName=file_name,
                     fileType=file_content_type,
                     fileSize=file_size,
-                    uploadedAt=datetime.now()
+                    uploadedAt=utcnow()
                 )
             )
         except Exception as e:
@@ -744,6 +747,35 @@ class CourseService:
             )
             results.append(content)
         return results
+
+    async def update_content(self, db: AsyncSession, content_id: str, user: dict, dto: Any) -> CourseContent:
+        content = await db.get(CourseContent, parse_id(content_id, "Lesson"))
+        if not content:
+            raise HTTPException(status_code=404, detail="Lesson not found")
+        await require_course_manager(db, content.courseId, user)
+        for name, value in dto.model_dump(exclude_unset=True, exclude_none=True).items():
+            setattr(content, name, value)
+        await db.commit()
+        await db.refresh(content)
+        return content
+
+    async def get_preview(self, db: AsyncSession, content_id: str) -> Dict[str, Any]:
+        """A lesson the teacher opened to everyone who is signed in."""
+        content = (await db.execute(
+            select(CourseContent).join(Course, Course.id == CourseContent.courseId)
+            .where(CourseContent.id == parse_id(content_id, "Lesson"), CourseContent.isPreview.is_(True),
+                   Course.status == CourseStatus.PUBLISHED.value)
+            .options(selectinload(CourseContent.document)))).scalar_one_or_none()
+        if not content:
+            raise HTTPException(status_code=404, detail="This lesson has no free preview")
+        document = content.document
+        return {
+            "id": str(content.id), "title": content.title, "contentType": content.contentType,
+            "textContent": content.textContent,
+            "videoId": str(content.videoId) if content.videoId else None,
+            "document": {"id": str(document.id), "mimeType": document.mimeType,
+                         "originalFilename": document.originalFilename} if document else None,
+        }
 
     async def delete_content(self, db: AsyncSession, content_id: str, instructor_id: str):
         try:
@@ -844,7 +876,7 @@ class CourseService:
                 raise HTTPException(status_code=409, detail="You are already enrolled in this course")
             
             existing.status = EnrollmentStatus.ACTIVE
-            existing.lastAccessedAt = datetime.now()
+            existing.lastAccessedAt = utcnow()
             await db.commit()
             return existing
 
@@ -853,8 +885,8 @@ class CourseService:
             studentId=student_uuid,
             status=EnrollmentStatus.ACTIVE,
             progress=0.0,
-            lastAccessedAt=datetime.now(),
-            enrolledAt=datetime.now()
+            lastAccessedAt=utcnow(),
+            enrolledAt=utcnow()
         )
         db.add(enrollment)
         
@@ -874,7 +906,7 @@ class CourseService:
                     courseTitle=course.title,
                     instructorId=str(course.instructorId),
                     studentName=f"{student.firstName} {student.lastName}" if student else "A student",
-                    enrolledAt=enrollment.enrolledAt or datetime.now()
+                    enrolledAt=enrollment.enrolledAt or utcnow()
                 )
             )
         except Exception as e:
@@ -916,7 +948,7 @@ class CourseService:
                     CourseEnrollment.studentId == UUID(student_id)
                 )
             )
-            .values(lastAccessedAt=datetime.now())
+            .values(lastAccessedAt=utcnow())
         )
 
         stmt = (

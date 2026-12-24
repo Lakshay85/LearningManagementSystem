@@ -240,6 +240,38 @@ GET /courses/:courseId/progress
 ```
 Returns `progress` (percent), `status`, `completedItems`, `totalItems`, `lessons`, `completedQuizIds` and `lastContentId`.
 
+### Course Reviews
+```
+GET    /courses/:courseId/reviews?page=1&limit=10
+PUT    /courses/:courseId/reviews/mine
+DELETE /courses/:courseId/reviews/mine
+```
+**Body (PUT):** `{"rating": 5, "comment": "optional"}`. Only enrolled students can review. PUT also changes an existing review.
+
+### Free Previews
+```
+PATCH /courses/content/:contentId           (Faculty)  {"title": "...", "isPreview": true}
+GET   /courses/content/:contentId/preview   (any signed-in user)
+```
+
+### Certificates
+```
+GET /certificates/:code
+```
+Public, no sign-in. The code is `certificateCode` in the course progress. `valid` is `false` after a refund.
+
+### Taking a Quiz (Student)
+```
+GET  /quizzes/:quizId/take       rules, past attempts, and the running attempt if there is one
+POST /quizzes/:quizId/start      starts the clock, or returns the running attempt
+PUT  /quizzes/:quizId/answers    saves answers without handing in
+POST /quizzes/:quizId/submit     hands in
+```
+**Body (answers, submit):** `{"answers": [{"questionId": "...", "selectedAnswer": "..."}]}`
+
+Answers that arrive after the deadline are ignored. An attempt left open is handed in with its saved answers.
+Teachers set `timeLimitMinutes`, `maxAttempts` (`null` for unlimited) and `shuffleQuestions` with `PATCH /quizzes/:quizId`.
+
 ### Student Dashboard
 ```
 GET /students/dashboard

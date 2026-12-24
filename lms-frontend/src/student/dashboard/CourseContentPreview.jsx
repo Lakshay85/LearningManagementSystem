@@ -16,10 +16,12 @@ import {
   Loader2,
   GraduationCap,
   Users,
-  Star,
 } from "lucide-react";
 import studentApi from "../../utils/studentApi";
 import { payForCourse } from "../../utils/paymentApi";
+import CourseRating from "../../components/common/CourseRating";
+import LessonPreview from "../components/LessonPreview";
+import CourseReviews from "../components/reviews/CourseReviews";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   switch (type) {
@@ -50,7 +52,7 @@ const DocumentTypeIcon = ({ mimeType, className = "w-5 h-5" }) => {
   return <File className={`${className} text-gray-500`} />;
 };
 
-const SectionAccordion = ({ section, isOpen, onToggle }) => {
+const SectionAccordion = ({ section, isOpen, onToggle, onPreview }) => {
   const videoCount = section.contents.filter(
     (c) => c.contentType === "video"
   ).length;
@@ -121,7 +123,7 @@ const SectionAccordion = ({ section, isOpen, onToggle }) => {
                   {content.isPreview && (
                     <span className="px-2 py-0.5 bg-green-100 text-green-700 text-xs rounded-full flex items-center gap-1">
                       <Eye className="w-3 h-3" />
-                      Preview
+                      Free preview
                     </span>
                   )}
                 </div>
@@ -139,7 +141,11 @@ const SectionAccordion = ({ section, isOpen, onToggle }) => {
               {/* Preview/Lock indicator */}
               <div className="flex-shrink-0">
                 {content.isPreview ? (
-                  <button className="p-2 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors">
+                  <button
+                    onClick={() => onPreview(content)}
+                    aria-label={`Preview ${content.title}`}
+                    className="p-2 rounded-full bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                  >
                     <Play className="w-4 h-4" />
                   </button>
                 ) : (
@@ -162,6 +168,7 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
   const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState(null);
   const [expandedSections, setExpandedSections] = useState({});
+  const [previewLesson, setPreviewLesson] = useState(null);
 
   useEffect(() => {
     const fetchContentSummary = async () => {
@@ -264,14 +271,7 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
                     {course.instructor?.firstName} {course.instructor?.lastName}
                   </span>
                 </div>
-                <div className="flex items-center gap-1 text-gray-500">
-                  <Star className="w-4 h-4 text-yellow-400 fill-current" />
-                  <span>
-                    {course.averageRating
-                      ? parseFloat(course.averageRating).toFixed(1)
-                      : "N/A"}
-                  </span>
-                </div>
+                <CourseRating course={course} />
                 <div className="flex items-center gap-1 text-gray-500">
                   <Users className="w-4 h-4" />
                   <span>{course.enrollmentCount || 0} enrolled</span>
@@ -394,9 +394,13 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
                     section={section}
                     isOpen={expandedSections[section.id] || false}
                     onToggle={() => toggleSection(section.id)}
+                    onPreview={setPreviewLesson}
                   />
                 ))}
               </div>
+
+              <h3 className="font-semibold text-gray-900 mt-8 mb-4">Reviews</h3>
+              <CourseReviews courseId={course.id} />
             </>
           )}
         </div>
@@ -450,6 +454,7 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
           </div>
         </div>
       </div>
+      {previewLesson && <LessonPreview lesson={previewLesson} onClose={() => setPreviewLesson(null)} />}
     </div>
   );
 };

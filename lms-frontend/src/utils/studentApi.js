@@ -278,6 +278,13 @@ const studentApi = {
     });
   },
 
+  /** A lesson the teacher opened as a free preview */
+  getLessonPreview: async (contentId) => {
+    return await apiClient(`/courses/content/${contentId}/preview`, {
+      method: "GET",
+    });
+  },
+
   // ============ Quiz Student APIs ============
   getCourseQuizzes: async (courseId) => {
     return await apiClient(`/quizzes/course/${courseId}/published`, {
@@ -291,16 +298,25 @@ const studentApi = {
     });
   },
 
-  submitQuiz: async (quizId, answers) => {
-    return await apiClient(`/quizzes/${quizId}/submit`, {
+  /** Start an attempt, or continue the running one. The time limit counts from the first call. */
+  startQuiz: async (quizId) => {
+    return await apiClient(`/quizzes/${quizId}/start`, {
       method: "POST",
+    });
+  },
+
+  /** Save answers without handing in the attempt */
+  saveQuizAnswers: async (quizId, answers) => {
+    return await apiClient(`/quizzes/${quizId}/answers`, {
+      method: "PUT",
       data: { answers },
     });
   },
 
-  getMyQuizResult: async (quizId) => {
-    return await apiClient(`/quizzes/${quizId}/my-result`, {
-      method: "GET",
+  submitQuiz: async (quizId, answers) => {
+    return await apiClient(`/quizzes/${quizId}/submit`, {
+      method: "POST",
+      data: { answers },
     });
   },
 };

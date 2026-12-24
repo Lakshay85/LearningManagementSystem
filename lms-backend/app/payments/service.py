@@ -1,6 +1,5 @@
 import logging
 import uuid
-from datetime import datetime
 from typing import Awaitable, Callable, Optional
 from uuid import UUID
 
@@ -9,6 +8,7 @@ from sqlalchemy import select, and_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.clock import utcnow
 from app.config import settings
 from app.payments import razorpay_client
 from app.payments.models import PaymentOrder, PaymentStatus
@@ -103,7 +103,7 @@ async def fulfill_order(db: AsyncSession, order: PaymentOrder, payment_id: str, 
     if newly:
         order.status = PaymentStatus.PAID
         order.razorpayPaymentId = payment_id
-        order.paidAt = datetime.utcnow()
+        order.paidAt = utcnow()
         order.failureReason = None
         db.add(order)
         await db.commit()

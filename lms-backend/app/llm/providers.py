@@ -4,7 +4,6 @@ import threading
 import httpx
 import asyncio
 from typing import List, Dict, Any, Optional, AsyncGenerator
-from datetime import datetime
 from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import select, func
@@ -13,6 +12,7 @@ from openai import AsyncOpenAI
 from groq import AsyncGroq
 import google.generativeai as genai
 
+from app.clock import start_of_month, start_of_today
 from app.config import settings
 
 class TokenUsage:
@@ -560,7 +560,7 @@ class UsageTracker:
 
         # Check daily limit
         if user.llmDailyLimit is not None and user.llmDailyLimit > 0:
-            today_start = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+            today_start = start_of_today()
             daily_count = await db.execute(
                 select(func.count(LLMUsageLog.id))
                 .where(LLMUsageLog.userId == uid)
@@ -575,7 +575,7 @@ class UsageTracker:
 
         # Check monthly limit
         if user.llmMonthlyLimit is not None and user.llmMonthlyLimit > 0:
-            month_start = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            month_start = start_of_month()
             monthly_count = await db.execute(
                 select(func.count(LLMUsageLog.id))
                 .where(LLMUsageLog.userId == uid)

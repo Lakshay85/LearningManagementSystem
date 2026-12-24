@@ -1,5 +1,4 @@
 import asyncio
-from datetime import datetime
 from typing import Optional, List, Dict, Any, Tuple
 from uuid import UUID
 
@@ -7,6 +6,7 @@ from sqlalchemy import select, update, and_, desc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
+from app.clock import to_iso, utcnow
 from app.models.models import Notification, NotificationPreference
 from app.models.enums import NotificationType, NotificationReferenceType
 from app.notifications.schemas import CreateNotificationSchema, NotificationQuerySchema
@@ -76,11 +76,11 @@ class NotificationService:
             "title": notification.title,
             "message": notification.message,
             "isRead": notification.isRead,
-            "readAt": notification.readAt.isoformat() if notification.readAt else None,
+            "readAt": to_iso(notification.readAt),
             "referenceType": notification.referenceType,
             "referenceId": notification.referenceId,
             "metadata": notification.metadata_json,
-            "createdAt": notification.createdAt.isoformat() if notification.createdAt else None
+            "createdAt": to_iso(notification.createdAt)
         }
 
         await self.emit_to_user(dto.userId, {
@@ -189,7 +189,7 @@ class NotificationService:
 
         if not notification.isRead:
             notification.isRead = True
-            notification.readAt = datetime.now()
+            notification.readAt = utcnow()
             await db.commit()
 
             # Emit SSE event
@@ -198,7 +198,7 @@ class NotificationService:
                 "id": str(notification.id),
                 "userId": str(notification.userId),
                 "isRead": notification.isRead,
-                "readAt": notification.readAt.isoformat()
+                "readAt": to_iso(notification.readAt)
             }
             await self.emit_to_user(user_id, {
                 "type": "notification_read",
@@ -218,7 +218,7 @@ class NotificationService:
                     Notification.isRead == False
                 )
             )
-            .values(isRead=True, readAt=datetime.now())
+            .values(isRead=True, readAt=utcnow())
         )
         result = await db.execute(stmt)
         await db.commit()

@@ -1,11 +1,12 @@
 """Lesson progress, course completion and the dashboards built on them."""
 import asyncio
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
 
+from app.clock import utcnow
 from app.models.models import (
     ContentProgress, CourseContent, LearningActivity, Quiz,
 )
@@ -23,11 +24,12 @@ async def rewind(world, seconds):
     """Pretend the last report was sent this long ago."""
     async with world.Session() as s:
         for row in (await s.execute(select(ContentProgress))).scalars():
-            row.lastViewedAt = datetime.now() - timedelta(seconds=seconds)
+            row.lastViewedAt = utcnow() - timedelta(seconds=seconds)
         await s.commit()
 
 
 async def submit_quiz(world, name="student"):
+    assert (await world.call(name, "POST", f"/quizzes/{world.ids['quiz']}/start")).status_code == 200
     r = await world.call(name, "POST", f"/quizzes/{world.ids['quiz']}/submit", json={"answers": []})
     assert r.status_code == 200, r.text
 
@@ -148,7 +150,7 @@ async def test_student_dashboard_shows_real_numbers(world, learn):
     assert [a["seconds"] for a in d["activity"]] == [0, 0, 60, 0, 300, 600, 0]
     assert d["activity"][-1]["date"] == today.isoformat()
     assert d["courses"] == [{"courseId": world.ids["course"], "title": "Physics", "instructor": "teacher L",
-                             "progress": 50.0, "status": "active"}]
+                             "progress": 50.0, "status": "active", "certificateCode": None}]
 
     empty = (await world.call("outsider", "GET", "/students/dashboard")).json()
     assert empty["courses"] == [] and empty["continueLearning"] is None and empty["streakDays"] == 0

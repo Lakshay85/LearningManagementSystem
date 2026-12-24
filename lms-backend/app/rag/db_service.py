@@ -1,6 +1,7 @@
 import json
 from typing import List, Dict, Any, Optional
 from sqlalchemy import text
+from app.clock import to_iso
 from app.database import engine, AsyncSessionLocal
 
 def build_filter(filters: Optional[Dict[str, Any]]) -> tuple:
@@ -185,9 +186,9 @@ class RagDatabaseService:
             columns = result.keys()
             row_dict = dict(zip(columns, row))
             if "created_at" in row_dict and row_dict["created_at"]:
-                row_dict["created_at"] = row_dict["created_at"].isoformat()
+                row_dict["created_at"] = to_iso(row_dict["created_at"])
             if "completed_at" in row_dict and row_dict["completed_at"]:
-                row_dict["completed_at"] = row_dict["completed_at"].isoformat()
+                row_dict["completed_at"] = to_iso(row_dict["completed_at"])
             return row_dict
 
 # Global database service instance for RAG

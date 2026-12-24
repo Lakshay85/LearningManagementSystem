@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Depends, Response, status, Request, Body
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
-from datetime import datetime
 from typing import Optional
 import asyncio
 import json
 
+from app.clock import to_iso, utcnow
 from app.database import get_db
 from app.auth.dependencies import get_current_user
 from app.notifications.schemas import NotificationQuerySchema
@@ -88,7 +88,7 @@ async def sse_notifications(
                         "event": "heartbeat",
                         "data": json.dumps({
                             "type": "heartbeat",
-                            "timestamp": datetime.now().isoformat()
+                            "timestamp": to_iso(utcnow())
                         })
                     }
         finally:

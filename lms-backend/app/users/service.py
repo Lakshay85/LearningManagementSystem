@@ -5,6 +5,7 @@ from sqlalchemy import select, and_, or_, desc, asc, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
+from app.clock import start_of_today, utcnow
 from app.models.models import User, Video, Document
 from app.models.enums import VideoStatus
 from app.storage.service import storage_service
@@ -65,9 +66,9 @@ class UserService:
         # Filter: Date range
         date_filter = None
         if time_range:
-            now = datetime.now()
+            now = utcnow()
             if time_range == "today":
-                date_filter = datetime(now.year, now.month, now.day, 0, 0, 0)
+                date_filter = start_of_today()
             elif time_range == "week":
                 date_filter = now - timedelta(days=7)
             elif time_range == "month":

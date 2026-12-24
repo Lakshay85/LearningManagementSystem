@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.enums import EnrollmentStatus
+from app.models.enums import CourseStatus, EnrollmentStatus
 from app.models.models import Course, CourseContent, CourseEnrollment
 
 # A student who finished a course keeps access to it
@@ -65,7 +65,7 @@ async def accessible_course_ids(db: AsyncSession, user: dict) -> Optional[List[s
 
 async def can_open_attachment(db: AsyncSession, user_id: str, role: Optional[str], *,
                               video_id=None, document_id=None) -> bool:
-    """True when the video or document is part of a course this user teaches or takes."""
+    """True when the video or document is part of a course this user teaches or takes, or is a free preview."""
     if role == "admin":
         return True
     user_uuid = parse_id(user_id, "User")
@@ -78,7 +78,11 @@ async def can_open_attachment(db: AsyncSession, user_id: str, role: Optional[str
             CourseEnrollment.studentId == user_uuid,
             CourseEnrollment.status.in_(ENROLLED_STATUSES),
         ))
-        .where(and_(attached, or_(Course.instructorId == user_uuid, CourseEnrollment.id.is_not(None))))
+        .where(and_(attached, or_(
+            Course.instructorId == user_uuid,
+            CourseEnrollment.id.is_not(None),
+            and_(CourseContent.isPreview.is_(True), Course.status == CourseStatus.PUBLISHED.value),
+        )))
         .limit(1)
     )
     return row.first() is not None

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Optional, Dict, Any, List, Tuple
 from uuid import UUID
 from sqlalchemy import select, update, and_, or_, desc, asc, func
@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 
+from app.clock import start_of_month, utcnow
 from app.models.models import Video, CourseContent, CourseEnrollment, User
 from app.models.enums import VideoStatus, VideoVisibility, VideoCategory, EnrollmentStatus
 from app.courses.access import can_open_attachment
@@ -93,7 +94,7 @@ class VideoService:
                         videoId=str(video.id),
                         userId=uploader_id,
                         title=video.title,
-                        uploadedAt=video.createdAt or datetime.now()
+                        uploadedAt=video.createdAt or utcnow()
                     )
                 )
             except Exception as e:
@@ -377,20 +378,20 @@ class VideoService:
         total_views = int(total_views_res.scalar() or 0)
 
         # Videos this month
-        start_of_month = datetime.now().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        this_month = start_of_month()
         videos_this_month = await db.scalar(
             select(func.count())
             .select_from(Video)
             .where(
                 and_(
                     Video.uploaderId == uploader_uuid,
-                    Video.createdAt >= start_of_month
+                    Video.createdAt >= this_month
                 )
             )
         ) or 0
 
         # Calculate views growth (compare this month to last month)
-        start_of_last_month = start_of_month - timedelta(days=30)  # rough approximation of last month
+        start_of_last_month = this_month - timedelta(days=30)  # rough approximation of last month
         
         last_month_views_res = await db.execute(
             select(func.sum(Video.viewCount))
@@ -398,7 +399,7 @@ class VideoService:
                 and_(
                     Video.uploaderId == uploader_uuid,
                     Video.createdAt >= start_of_last_month,
-                    Video.createdAt < start_of_month
+                    Video.createdAt < this_month
                 )
             )
         )

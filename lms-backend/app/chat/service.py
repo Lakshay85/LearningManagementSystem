@@ -1,7 +1,7 @@
 from typing import List, Optional
-from datetime import datetime
 from uuid import UUID
 from sqlalchemy import select, update, and_, desc
+from app.clock import to_iso, utcnow
 from app.database import AsyncSessionLocal
 from app.models.rag_models import ChatSession as ChatSessionModel, ChatMessage as ChatMessageModel
 
@@ -29,9 +29,9 @@ class ChatSessionDto:
             "summary": self.summary,
             "messageCount": self.messageCount,
             "isActive": self.isActive,
-            "createdAt": self.createdAt.isoformat() if isinstance(self.createdAt, datetime) else str(self.createdAt) if self.createdAt else None,
-            "updatedAt": self.updatedAt.isoformat() if isinstance(self.updatedAt, datetime) else str(self.updatedAt) if self.updatedAt else None,
-            "lastActivityAt": self.lastActivityAt.isoformat() if isinstance(self.lastActivityAt, datetime) else str(self.lastActivityAt) if self.lastActivityAt else None
+            "createdAt": to_iso(self.createdAt),
+            "updatedAt": to_iso(self.updatedAt),
+            "lastActivityAt": to_iso(self.lastActivityAt)
         }
 
 class ChatMessageDto:
@@ -52,7 +52,7 @@ class ChatMessageDto:
             "content": self.content,
             "sources": self.sources,
             "tokenCount": self.tokenCount,
-            "createdAt": self.createdAt.isoformat() if isinstance(self.createdAt, datetime) else str(self.createdAt) if self.createdAt else None
+            "createdAt": to_iso(self.createdAt)
         }
 
 class ChatMemoryService:
@@ -146,7 +146,7 @@ class ChatMemoryService:
             stmt = (
                 update(ChatSessionModel)
                 .where(ChatSessionModel.id == session_uuid)
-                .values(title=title, updated_at=datetime.now())
+                .values(title=title, updated_at=utcnow())
             )
             await session.execute(stmt)
             await session.commit()
@@ -161,7 +161,7 @@ class ChatMemoryService:
             stmt = (
                 update(ChatSessionModel)
                 .where(ChatSessionModel.id == session_uuid)
-                .values(is_active=False, updated_at=datetime.now())
+                .values(is_active=False, updated_at=utcnow())
             )
             await session.execute(stmt)
             await session.commit()
@@ -176,7 +176,7 @@ class ChatMemoryService:
         token_count: int = 0
     ) -> ChatMessageDto:
         session_uuid = UUID(session_id)
-        now = datetime.now()
+        now = utcnow()
 
         async with AsyncSessionLocal() as session:
             new_msg = ChatMessageModel(
@@ -276,7 +276,7 @@ class ChatMemoryService:
             stmt = (
                 update(ChatSessionModel)
                 .where(ChatSessionModel.id == session_uuid)
-                .values(summary=summary, updated_at=datetime.now())
+                .values(summary=summary, updated_at=utcnow())
             )
             await session.execute(stmt)
             await session.commit()

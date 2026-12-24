@@ -1,16 +1,8 @@
 import { useState, useEffect } from "react";
-import {
-  HelpCircle,
-  ClipboardCheck,
-  CheckCircle2,
-  BookOpen,
-  ArrowRight,
-  Eye,
-  AlertCircle,
-  Loader2
-} from "lucide-react";
+import { HelpCircle, BookOpen, AlertCircle, Loader2 } from "lucide-react";
 import studentApi from "../../utils/studentApi";
 import Quiz from "./Quiz";
+import QuizCard from "../components/quiz/QuizCard";
 
 export default function StudentQuizHub({ onQuizSubmitted }) {
   const [enrolledCourses, setEnrolledCourses] = useState([]);
@@ -104,7 +96,7 @@ export default function StudentQuizHub({ onQuizSubmitted }) {
           Quizzes & Knowledge Checks
         </h1>
         <p className="text-xs text-gray-500 mt-1">
-          Take assessments created by your faculty to test your mastery. Each quiz can be submitted once.
+          Take assessments created by your faculty to test your mastery.
         </p>
       </div>
 
@@ -147,7 +139,7 @@ export default function StudentQuizHub({ onQuizSubmitted }) {
             </div>
 
             <span className="text-xs font-medium text-gray-400">
-              {quizzes.length} Quizzes in this Course
+              {quizzes.length} {quizzes.length === 1 ? "quiz" : "quizzes"} in this course
             </span>
           </div>
 
@@ -168,70 +160,10 @@ export default function StudentQuizHub({ onQuizSubmitted }) {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-              {quizzes.map((q) => {
-                const hasSubmitted = q.hasSubmitted;
-                return (
-                  <div
-                    key={q.id}
-                    className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm hover:shadow-md hover:border-gray-200 transition-all flex flex-col justify-between space-y-4"
-                  >
-                    <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full ${
-                            hasSubmitted
-                              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-                              : "bg-indigo-50 text-indigo-700 border border-indigo-200"
-                          }`}
-                        >
-                          {hasSubmitted ? (
-                            <>
-                              <CheckCircle2 className="w-3.5 h-3.5" /> Completed: {q.score}%
-                            </>
-                          ) : (
-                            "Not Attempted"
-                          )}
-                        </span>
-                        <span className="text-xs text-gray-400 font-medium">
-                          {q.totalQuestions || 0} Questions
-                        </span>
-                      </div>
-
-                      <h3 className="text-base font-bold text-gray-900 line-clamp-1">{q.title}</h3>
-                      <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                        {q.description || "Course assessment to test knowledge retention."}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-4 border-t border-gray-100 text-xs">
-                      <span className="text-gray-400">
-                        Pass Mark:{" "}
-                        <strong className="text-gray-700">{q.passingScore || 60}%</strong>
-                      </span>
-
-                      <button
-                        onClick={() => setActiveQuizId(q.id)}
-                        className={`inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold transition shadow-sm ${
-                          hasSubmitted
-                            ? "bg-gray-100 hover:bg-gray-200 text-gray-800"
-                            : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20"
-                        }`}
-                      >
-                        {hasSubmitted ? (
-                          <>
-                            <Eye className="w-3.5 h-3.5" /> View Result
-                          </>
-                        ) : (
-                          <>
-                            Take Quiz <ArrowRight className="w-3.5 h-3.5" />
-                          </>
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            {quizzes.map((quiz) => (
+              <QuizCard key={quiz.id} quiz={quiz} onOpen={setActiveQuizId} />
+            ))}
+          </div>
           )}
         </div>
       )}

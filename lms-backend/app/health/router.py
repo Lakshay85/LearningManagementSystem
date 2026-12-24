@@ -1,6 +1,7 @@
 from fastapi import APIRouter, status, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
+from app.clock import to_iso, utcnow
 from app.database import get_db
 from app.messaging.service import messaging_service
 
@@ -33,4 +34,4 @@ async def health_check(db: AsyncSession = Depends(get_db)):
 
 def datetime_to_iso():
     from datetime import datetime
-    return datetime.now().isoformat()
+    return to_iso(utcnow())

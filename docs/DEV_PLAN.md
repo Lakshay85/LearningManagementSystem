@@ -8,7 +8,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | 1 | Security and bug fixes | Done |
 | 2 | Progress tracking and real dashboards | Done |
 | 3 | Certificates, reviews, previews, quiz upgrades | Done |
-| 4 | Accounts and email | Planned |
+| 4 | Accounts and email | Done |
 | 5 | Assignments and discussions | Planned |
 | 6 | AI for videos and study tools | Planned |
 | 7 | Parent portal, live classes, calendar | Planned |
@@ -69,10 +69,18 @@ Rules: the correct answers appear only when no retake is possible. A certificate
 every published quiz passed. A refund withdraws it.
 
 ## Phase 4: accounts and email
-- Fix first: removing a lesson in the course editor does not delete it
-- Email sending, password reset, email verification
-- Notification emails that respect each user's preferences
-- Sign-in rate limiting; Google sign-in or removal of its button
+- [x] Email over SMTP (Gmail, Brevo, Resend and others); saved to a local folder until it is set up
+- [x] Password reset by email; changing a password signs out every other device
+- [x] Email verification, with a reminder until the address is confirmed
+- [x] Notification settings for students and teachers, in the app and by email
+- [x] Students hear about new lessons, in one message when several are added together
+- [x] Limits on sign-in attempts, sign-ups and reset emails
+- [x] Teachers get an email when their account is approved
+- [x] Google buttons removed, because they did nothing
+- [x] Removing a lesson in the course editor deletes it, after asking
+- [x] Password form no longer loses focus while typing
+
+Notification emails only go to confirmed addresses. Sign-in limits are counted in memory by each server process.
 
 ## Phase 5: assignments and discussions
 - Assignments: due dates, file submission, grading, feedback
@@ -93,6 +101,7 @@ every published quiz passed. A refund withdraws it.
 - Earnings and payout reports for faculty and admins
 
 ## Decisions needed later
-- Phase 4: which email service, and Google sign-in credentials
+- Email: an SMTP account, before real users can reset their password (see `lms-backend/.env.example`)
+- Google sign-in, if wanted: a client ID from the Google Cloud console
 - Phase 6: transcription service (Groq's speech-to-text could reuse the existing key)
 - Phase 8: platform commission rate and payout process

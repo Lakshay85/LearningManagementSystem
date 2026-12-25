@@ -28,6 +28,7 @@ os.environ.update(
     DATABASE_PASSWORD=_url.password or "", DATABASE_NAME=_url.path.lstrip("/"),
     NODE_ENV="test", STORAGE_PROVIDER="local",
     JWT_ACCESS_SECRET="test-access-secret", JWT_REFRESH_SECRET="test-refresh-secret",
+    SMTP_HOST="", FRONTEND_URL="http://site.test", NEW_LESSON_DELAY_SECONDS="0",  # tests never send real email
 )
 
 os.environ.setdefault("RAZORPAY_KEY_ID", "rzp_test_abc")
@@ -82,8 +83,10 @@ sys.modules["app.rag.service"], sys.modules["app.rag.streaming_service"] = _serv
 import app.models  # noqa: E402,F401  (registers users/courses so the payment FKs resolve)
 from app.database import Base, engine as app_engine, get_db  # noqa: E402
 from app.database_init import run_migrations  # noqa: E402
+from app.auth.rate_limit import limiter  # noqa: E402
 from app.auth.service import AuthService  # noqa: E402
 from app.config import settings  # noqa: E402
+from app.email.mailer import mailer  # noqa: E402
 from app.models.models import (  # noqa: E402
     Admin, Course, CourseContent, CourseEnrollment, CourseSection, Document, Quiz, QuizQuestion,
     SystemSetting, User, Video,
@@ -113,6 +116,15 @@ def pg_uri():
     host = server.get_uri().split("host=")[1]  # postgresql://postgres:@/postgres?host=/tmp/xxx
     yield f"postgresql+asyncpg://postgres@/postgres?host={host}"
     server.cleanup()
+
+
+@pytest.fixture(autouse=True)
+def mailbox(monkeypatch):
+    """Every email the app wants to send in this test, in order."""
+    sent = []
+    monkeypatch.setattr(mailer, "send_later", lambda *emails: sent.extend(emails))
+    limiter.reset()
+    return sent
 
 
 _schema_ready = False

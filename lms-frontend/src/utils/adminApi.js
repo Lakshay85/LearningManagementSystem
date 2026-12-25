@@ -9,6 +9,15 @@ const adminApi = {
     return await apiClient("/admin/dashboard/stats", { method: "GET" });
   },
 
+  // --- Email ---
+  getEmailStatus: async () => {
+    return await apiClient("/admin/email", { method: "GET" });
+  },
+
+  sendTestEmail: async () => {
+    return await apiClient("/admin/email/test", { method: "POST" });
+  },
+
   // --- Users ---
   getUsers: async (params = {}) => {
     const query = new URLSearchParams();

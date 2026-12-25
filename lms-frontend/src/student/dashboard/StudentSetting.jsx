@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { User, Lock, Trash2 } from "lucide-react";
+import { Bell, User, Lock, Trash2 } from "lucide-react";
 import ProfileSettings from "./settings/ProfileSettings";
 import PasswordSettings from "./settings/PasswordSettings";
 import DangerZone from "./settings/DangerZone";
+import NotificationPreferences from "../../components/common/NotificationPreferences";
 
 const StudentSetting = () => {
   const [activeTab, setActiveTab] = useState("profile");
@@ -10,6 +11,7 @@ const StudentSetting = () => {
   const menuItems = [
     { id: "profile", label: "Profile", icon: User },
     { id: "password", label: "Password", icon: Lock },
+    { id: "notifications", label: "Notifications", icon: Bell },
     { id: "danger", label: "Danger Zone", icon: Trash2, className: "text-red-600 hover:bg-red-50" },
   ];
 
@@ -19,6 +21,8 @@ const StudentSetting = () => {
         return <ProfileSettings />;
       case "password":
         return <PasswordSettings />;
+      case "notifications":
+        return <NotificationPreferences />;
       case "danger":
         return <DangerZone />;
       default:
@@ -36,9 +40,9 @@ const StudentSetting = () => {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+      <div className="grid grid-cols-1 lg:grid-cols-[14rem_minmax(0,1fr)] gap-8">
         {/* Sidebar Navigation */}
-        <div className="lg:col-span-1">
+        <div>
           <div className="bg-white rounded-[2rem] p-4 shadow-sm border border-slate-100 sticky top-6">
             <nav className="space-y-1">
               {menuItems.map((item) => {
@@ -79,7 +83,7 @@ const StudentSetting = () => {
         </div>
 
         {/* Content Area */}
-        <div className="lg:col-span-3">
+        <div>
           {renderContent()}
         </div>
       </div>

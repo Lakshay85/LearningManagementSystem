@@ -24,7 +24,9 @@ from app.videos.router import router as videos_router
 from app.documents.router import router as documents_router
 from app.notifications.router import router as notifications_router
 from app.health.router import router as health_router
+from app.email.mailer import mailer
 from app.messaging.service import messaging_service
+from app.notifications.consumer import new_lessons
 from app.rag import rag_router, ingest_router, rag_service
 from app.quiz.router import router as quiz_router
 from app.admin.router import router as admin_router
@@ -65,6 +67,8 @@ async def lifespan(app: FastAPI):
     
     # Shutdown tasks
     print("🛑 Shutting down LMS Backend...")
+    await new_lessons.flush()
+    await mailer.finish()
     await rag_service.close()
     await messaging_service.disconnect()
 

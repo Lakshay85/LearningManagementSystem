@@ -43,6 +43,8 @@ POST /auth/faculty/signup
 }
 ```
 
+Passwords need at least 8 characters. Signing up sends an email to confirm the address.
+
 New faculty accounts wait for admin approval by default (admin setting `requireFacultyApproval`). The response is then
 `{"message": "...", "pendingApproval": true}` with no session, and login returns `403` until an admin activates the account.
 
@@ -282,6 +284,21 @@ GET /students/dashboard
 GET /faculty/engagement
 ```
 Active students and learning time in your courses for the last 30 days and the 30 days before.
+
+---
+
+### Accounts and Email
+```
+POST /auth/forgot-password       {"email": "..."}                       same answer whether the account exists or not
+POST /auth/reset-password        {"token": "...", "newPassword": "..."}
+POST /auth/verify-email          {"token": "..."}
+POST /auth/resend-verification   (signed in)
+GET  /notifications/preferences
+PATCH /notifications/preferences {"emailNotifications": false}
+GET  /admin/email                whether email is set up
+POST /admin/email/test           sends a test email to the administrator
+```
+Too many attempts are answered with `429` and a `Retry-After` header.
 
 ---
 

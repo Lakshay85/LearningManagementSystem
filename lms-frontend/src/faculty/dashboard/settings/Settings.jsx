@@ -3,7 +3,8 @@ import ProfileSettings from "./ProfileSettings";
 import SecuritySettings from "./SecuritySettings";
 import AccountSettings from "./AccountSettings";
 import StyleSettings from "./StyleSettings";
-import { User, Lock, Shield, Palette } from "lucide-react";
+import NotificationPreferences from "../../../components/common/NotificationPreferences";
+import { Bell, User, Lock, Shield, Palette } from "lucide-react";
 
 const Settings = () => {
     const [activeTab, setActiveTab] = useState("profile");
@@ -11,6 +12,7 @@ const Settings = () => {
     const tabs = [
         { id: "profile", label: "Profile", icon: User },
         { id: "security", label: "Security", icon: Lock },
+        { id: "notifications", label: "Notifications", icon: Bell },
         { id: "account", label: "Account", icon: Shield },
         { id: "style", label: "Theme & Style", icon: Palette },
     ];
@@ -21,6 +23,8 @@ const Settings = () => {
                 return <ProfileSettings />;
             case "security":
                 return <SecuritySettings />;
+            case "notifications":
+                return <NotificationPreferences />;
             case "account":
                 return <AccountSettings />;
             case "style":

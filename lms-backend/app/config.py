@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
 
@@ -32,6 +32,18 @@ class Settings(BaseSettings):
     RAZORPAY_KEY_ID: str = ""
     RAZORPAY_KEY_SECRET: str = ""
     RAZORPAY_WEBHOOK_SECRET: str = ""
+
+    # Email. Without SMTP_HOST, emails are saved to EMAIL_OUTBOX instead of being sent (not in production)
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_SECURITY: Literal["starttls", "ssl", "none"] = "starttls"
+    EMAIL_FROM: str = ""
+    EMAIL_FROM_NAME: str = "LMS Enterprise"
+    EMAIL_OUTBOX: str = "outbox"
+    FRONTEND_URL: str = "http://localhost:5173"  # where the links in emails lead
+    NEW_LESSON_DELAY_SECONDS: int = 300  # lessons added within this time go into one message
 
     # CORS
     ALLOWED_ORIGINS: str = "http://localhost:5173,http://localhost:3000,http://localhost:8080,http://localhost:5174"

@@ -48,6 +48,8 @@ class User(Base):
     passwordResetToken = Column(String, nullable=True)
     passwordResetExpires = Column(DateTime, nullable=True)
     emailVerificationToken = Column(String, nullable=True)
+    emailVerificationExpires = Column(DateTime, nullable=True)
+    passwordChangedAt = Column(DateTime, nullable=True)
     preferredLanguage = Column(String, nullable=True)
     timezone = Column(String, nullable=True)
     bio = Column(Text, nullable=True)

@@ -12,6 +12,7 @@ import LLMUsageDashboard from "./LLMUsageDashboard";
 import AuditLogViewer from "./AuditLogViewer";
 import SystemSettings from "./SystemSettings";
 import NotificationSection from "../../components/NotificationSection";
+import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 
 function AdminDashboard() {
   const { user, logout } = useAuth();
@@ -70,6 +71,7 @@ function AdminDashboard() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <VerifyEmailBanner />
         {/* Topbar */}
         <AdminTopbar
           user={user}

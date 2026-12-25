@@ -90,6 +90,14 @@ python -m uvicorn app.main:app --port 8000 --reload
 
 ---
 
+## Email
+
+Without SMTP settings, emails are saved as `.eml` files in `lms-backend/outbox` so that links can be tried locally.
+To send real ones, fill in the SMTP values in `.env` (examples for Gmail, Brevo and Resend are in `.env.example`),
+restart, and use **System Settings > Email > Send a test email to me** as an administrator.
+
+---
+
 ## Database changes
 
 The app applies new migrations from `migrations/versions` when it starts. After changing a model:

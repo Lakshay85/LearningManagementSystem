@@ -14,7 +14,7 @@ class SetLLMLimitSchema(BaseModel):
 
 class CreateUserSchema(BaseModel):
     email: EmailStr
-    password: str = Field(..., min_length=6)
+    password: str = Field(..., min_length=8, max_length=200)
     firstName: str
     lastName: str
     role: str = "student"  # 'student', 'faculty', 'admin'
@@ -22,7 +22,7 @@ class CreateUserSchema(BaseModel):
     department: Optional[str] = None
 
 class ResetPasswordSchema(BaseModel):
-    newPassword: str = Field(..., min_length=6)
+    newPassword: str = Field(..., min_length=8, max_length=200)
 
 class UpdateSystemSettingSchema(BaseModel):
     value: Any

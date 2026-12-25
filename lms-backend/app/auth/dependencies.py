@@ -1,3 +1,4 @@
+from datetime import timezone
 from typing import List, Optional
 from uuid import UUID
 from fastapi import Request, Depends, HTTPException, status
@@ -27,18 +28,22 @@ def extract_refresh_token(request: Request, body_data: Optional[dict] = None) ->
     # Try cookies next
     return request.cookies.get("refreshToken")
 
-async def load_active_user(db: AsyncSession, user_id: Optional[str]) -> Optional[dict]:
-    """The signed-in user as the database knows them now, so a deactivated account or a changed
-    role takes effect at once instead of when the token expires."""
+async def load_active_user(db: AsyncSession, payload: dict) -> Optional[dict]:
+    """The signed-in user as the database knows them now, so a deactivated account, a changed role
+    or a new password takes effect at once instead of when the token expires."""
     try:
-        user_uuid = UUID(str(user_id))
+        user_uuid = UUID(str(payload.get("sub")))
     except ValueError:
         return None
     row = (await db.execute(
-        select(User.email, User.role).where(User.id == user_uuid, User.isActive.is_(True))
+        select(User.email, User.role, User.passwordChangedAt).where(User.id == user_uuid, User.isActive.is_(True))
     )).first()
     await db.commit()  # give the connection back: streaming responses keep this session for minutes
-    return {"userId": str(user_uuid), "email": row.email, "role": row.role} if row else None
+    if not row:
+        return None
+    if row.passwordChangedAt and payload.get("iat", 0) < row.passwordChangedAt.replace(tzinfo=timezone.utc).timestamp():
+        return None  # signed in with the old password
+    return {"userId": str(user_uuid), "email": row.email, "role": row.role}
 
 async def get_current_user(
     request: Request,
@@ -60,7 +65,7 @@ async def get_current_user(
     except JWTError:
         payload = {}
 
-    user = await load_active_user(db, payload.get("sub"))
+    user = await load_active_user(db, payload)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -83,7 +88,7 @@ async def get_current_user_optional(
         )
     except JWTError:
         return None
-    return await load_active_user(db, payload.get("sub"))
+    return await load_active_user(db, payload)
 
 class RoleChecker:
     def __init__(self, allowed_roles: List[str]):

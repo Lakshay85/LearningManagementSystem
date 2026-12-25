@@ -562,7 +562,17 @@ class CourseService:
             except Exception as e:
                 print(f"Failed to publish video linked to course event: {str(e)}")
 
+        await self._announce(section.course, content)
         return content
+
+    @staticmethod
+    async def _announce(course: Course, content: CourseContent) -> None:
+        """Let the enrolled students know. Drafts are announced by publishing them."""
+        if course.status == CourseStatus.PUBLISHED:
+            await messaging_service.publish_content_added_to_course(ContentAddedToCourseEvent(
+                courseId=str(course.id), courseTitle=course.title, instructorId=str(course.instructorId),
+                contentType=str(content.contentType), contentId=str(content.id), contentTitle=content.title,
+                addedAt=utcnow()))
 
     async def upload_document(
         self,
@@ -709,6 +719,7 @@ class CourseService:
             )
         except Exception as e:
             print(f"Failed to publish document upload event: {str(e)}")
+        await self._announce(section.course, content)
 
         return content
 

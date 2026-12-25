@@ -14,6 +14,7 @@ import MyStudents from "./students/MyStudents";
 import Analytics from "./analytics/Analytics";
 import Settings from "./settings/Settings";
 import NotificationSection from "../../components/NotificationSection";
+import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 import { applyThemeFonts } from "./settings/themeUtils";
 import QuizManager from "./quiz/QuizManager";
 import QuizBuilder from "./quiz/QuizBuilder";
@@ -118,6 +119,7 @@ function FacultyDashboard() {
     <div className={`flex h-screen theme-active theme-${theme}`}>
       <FacultySidebar activeTab={activeTab} setActiveTab={handleTabChange} />
       <div className="flex-1 flex flex-col overflow-hidden">
+        <VerifyEmailBanner />
         <FacultyTopbar
           user={user}
           onToggleNotifications={() => setShowNotifications(true)}

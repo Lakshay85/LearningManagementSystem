@@ -17,9 +17,9 @@ export const AuthProvider = ({ children }) => {
     const navigate = useNavigate();
 
     // Fetch current user on mount
-    const fetchCurrentUser = useCallback(async () => {
+    const fetchCurrentUser = useCallback(async ({ quiet = false } = {}) => {
         try {
-            setIsLoading(true);
+            if (!quiet) setIsLoading(true);
             const userData = await authApi.getCurrentUser();
             setUser(userData);
             setIsAuthenticated(true);
@@ -53,11 +53,10 @@ export const AuthProvider = ({ children }) => {
     }, [navigate]);
 
     /**
-     * Refresh user data after a successful login
+     * Refresh user data, after signing in or changing the profile.
+     * With { quiet: true } the open page stays as it is instead of showing the loading screen.
      */
-    const refreshUser = useCallback(async () => {
-        await fetchCurrentUser();
-    }, [fetchCurrentUser]);
+    const refreshUser = fetchCurrentUser;
 
     /**
      * Get dashboard path based on user role

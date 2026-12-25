@@ -7,9 +7,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
 from app.clock import to_iso, utcnow
-from app.models.models import Notification, NotificationPreference
+from app.email import templates
+from app.email.mailer import Email, mailer
+from app.models.models import Notification, NotificationPreference, User
 from app.models.enums import NotificationType, NotificationReferenceType
 from app.notifications.schemas import CreateNotificationSchema, NotificationQuerySchema
+
+# The others are confirmations of what the user just did, and only worth a line in the app
+EMAILED_TYPES = {
+    NotificationType.ENROLLMENT_SUCCESS, NotificationType.NEW_ENROLLMENT, NotificationType.CONTENT_ADDED,
+    NotificationType.COURSE_PUBLISHED, NotificationType.SYSTEM_ANNOUNCEMENT, NotificationType.REMINDER,
+}
+
 
 class NotificationService:
     def __init__(self):
@@ -40,14 +49,23 @@ class NotificationService:
         for q in queues:
             await q.put(event_data)
 
-    async def create(self, db: AsyncSession, dto: CreateNotificationSchema) -> Notification:
-        # Check preferences first
-        should_notify = await self.should_notify(db, dto.userId, dto.type)
-        if not should_notify:
-            # Still save but maybe don't trigger push or SSE? 
-            # In NestJS it is: "Create a new notification... and emit SSE event if user is connected."
-            # So it always saves to DB and triggers SSE, but checks preferences for emails/push channels. Let's match.
-            pass
+    async def create(self, db: AsyncSession, dto: CreateNotificationSchema,
+                     outgoing: Optional[List[Email]] = None) -> Optional[Notification]:
+        """Tell one user something, in the app and by email, as far as their preferences allow.
+        With `outgoing`, the email is added to that list for the caller to send."""
+        pref = await self.get_preferences(db, dto.userId)
+        if not self.wants(pref, dto.type):
+            return None
+        if pref.emailNotifications and dto.type in EMAILED_TYPES:
+            user = await db.get(User, UUID(dto.userId))
+            if user and user.isActive and user.isEmailVerified:  # never mail an address nobody confirmed
+                email = templates.notification(user, dto.title, dto.message)
+                if outgoing is None:
+                    mailer.send_later(email)
+                else:
+                    outgoing.append(email)
+        if not pref.inAppNotifications:
+            return None
 
         notification = Notification(
             userId=UUID(dto.userId),
@@ -97,7 +115,7 @@ class NotificationService:
         user_ids: List[str],
         dto: Any # Omit userId from schema
     ) -> List[Notification]:
-        notifications = []
+        notifications, emails = [], []
         for user_id in user_ids:
             # We construct schema for each user
             user_schema = CreateNotificationSchema(
@@ -109,8 +127,10 @@ class NotificationService:
                 referenceId=dto.referenceId,
                 metadata=dto.metadata
             )
-            n = await self.create(db, user_schema)
-            notifications.append(n)
+            n = await self.create(db, user_schema, outgoing=emails)
+            if n:
+                notifications.append(n)
+        mailer.send_later(*emails)  # together, over one connection
         return notifications
 
     async def find_all(self, db: AsyncSession, user_id: str, query: NotificationQuerySchema) -> Dict[str, Any]:
@@ -281,7 +301,6 @@ class NotificationService:
     ) -> NotificationPreference:
         pref = await self.get_preferences(db, user_id)
 
-        # Filter fields
         allowed_keys = [
             "emailNotifications", "pushNotifications", "inAppNotifications",
             "courseUpdates", "enrollmentAlerts", "newContentAlerts",
@@ -289,30 +308,26 @@ class NotificationService:
         ]
 
         for key in allowed_keys:
-            if key in updates:
+            if isinstance(updates.get(key), bool):
                 setattr(pref, key, updates[key])
 
         await db.commit()
         await db.refresh(pref)
         return pref
 
-    async def should_notify(self, db: AsyncSession, user_id: str, type: NotificationType) -> bool:
-        pref = await self.get_preferences(db, user_id)
-
-        if not pref.inAppNotifications:
-            return False
-
-        if type in (NotificationType.COURSE_PUBLISHED, NotificationType.COURSE_UPDATED, NotificationType.CONTENT_ADDED):
+    @staticmethod
+    def wants(pref: NotificationPreference, type: NotificationType) -> bool:
+        if type in (NotificationType.COURSE_PUBLISHED, NotificationType.COURSE_UPDATED):
             return pref.courseUpdates
-        elif type in (NotificationType.ENROLLMENT_SUCCESS, NotificationType.NEW_ENROLLMENT):
+        if type in (NotificationType.ENROLLMENT_SUCCESS, NotificationType.NEW_ENROLLMENT):
             return pref.enrollmentAlerts
-        elif type in (NotificationType.VIDEO_UPLOADED, NotificationType.VIDEO_PROCESSED, NotificationType.DOCUMENT_UPLOADED):
+        if type in (NotificationType.CONTENT_ADDED, NotificationType.VIDEO_UPLOADED,
+                    NotificationType.VIDEO_PROCESSED, NotificationType.DOCUMENT_UPLOADED):
             return pref.newContentAlerts
-        elif type == NotificationType.SYSTEM_ANNOUNCEMENT:
+        if type == NotificationType.SYSTEM_ANNOUNCEMENT:
             return pref.systemAnnouncements
-        elif type == NotificationType.REMINDER:
+        if type == NotificationType.REMINDER:
             return pref.reminderNotifications
-
         return True
 
 # Global notification service instance

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import adminApi from "../../utils/adminApi";
+import EmailSettings from "./EmailSettings";
 import {
   Settings,
   Save,
@@ -163,6 +164,8 @@ const SystemSettings = () => {
           </div>
         </div>
       </div>
+
+      <EmailSettings />
 
       {/* Section 2: AI Subsystem & Quota Defaults */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">

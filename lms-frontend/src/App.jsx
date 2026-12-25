@@ -13,6 +13,9 @@ import StudentDashboard from "./student/dashboard/StudentDashboard";
 import FacultyDashboard from "./faculty/dashboard/FacultyDashboard";
 import AdminDashboard from "./admin/dashboard/AdminDashboard";
 import CertificatePage from "./components/CertificatePage";
+import ForgotPassword from "./components/ForgotPassword";
+import ResetPassword from "./components/ResetPassword";
+import VerifyEmail from "./components/VerifyEmail";
 import LmsLogo from "./components/common/LmsLogo";
 
 /**
@@ -160,6 +163,10 @@ const AppRoutes = () => {
       />
       {/* Open to everyone, signed in or not: this is how a certificate is checked */}
       <Route path="/certificate/:code" element={<CertificatePage />} />
+      {/* Links from emails work whether or not someone is signed in */}
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route
         path="/dashboard"
         element={

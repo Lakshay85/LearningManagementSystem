@@ -1,11 +1,13 @@
 import { useState } from "react";
+import { useAuth } from "../../../hooks/useAuth";
 import studentApi from "../../../utils/studentApi";
 
 const ProfileSettings = () => {
     const [loading, setLoading] = useState(false);
+    const { user, refreshUser } = useAuth();
     const [profileData, setProfileData] = useState({
-        firstName: "",
-        lastName: "",
+        firstName: user?.firstName || "",
+        lastName: user?.lastName || "",
     });
 
     const handleProfileUpdate = async (e) => {
@@ -22,8 +24,8 @@ const ProfileSettings = () => {
                 firstName: profileData.firstName.trim(),
                 lastName: profileData.lastName.trim(),
             });
+            await refreshUser({ quiet: true });
             alert("Profile updated successfully!");
-            setProfileData({ firstName: "", lastName: "" });
         } catch (error) {
             console.error("Failed to update profile:", error);
             alert("Failed to update profile. Please try again.");

@@ -124,6 +124,26 @@ const authApi = {
     });
   },
 
+  /** Ask for a link to choose a new password. The answer is the same whether the account exists or not. */
+  forgotPassword: async (email) => {
+    return await apiClient("/auth/forgot-password", { method: "POST", data: { email } });
+  },
+
+  /** Choose a new password with the token from the emailed link */
+  resetPassword: async (token, newPassword) => {
+    return await apiClient("/auth/reset-password", { method: "POST", data: { token, newPassword } });
+  },
+
+  /** Confirm an email address with the token from the emailed link */
+  verifyEmail: async (token) => {
+    return await apiClient("/auth/verify-email", { method: "POST", data: { token } });
+  },
+
+  /** Send the signed-in user a new link to confirm their address */
+  resendVerification: async () => {
+    return await apiClient("/auth/resend-verification", { method: "POST" });
+  },
+
   /**
    * Delete user account
    * @returns {Promise} - The response confirming account deletion

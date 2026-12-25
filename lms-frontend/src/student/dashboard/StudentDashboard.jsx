@@ -8,6 +8,7 @@ import CourseViewer from "./CourseViewer";
 import StudentSetting from "./StudentSetting";
 import StudentQuizHub from "./StudentQuizHub";
 import NotificationSection from "../../components/NotificationSection";
+import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 import studentApi from "../../utils/studentApi";
 
 function StudentDashboard() {
@@ -137,6 +138,7 @@ function StudentDashboard() {
         user={user}
       />
       <div className="flex-1 flex flex-col h-full overflow-hidden">
+        <VerifyEmailBanner />
         {activeView !== "dashboard" && (
           <Topbar onViewChange={handleViewChange} user={user} />
         )}

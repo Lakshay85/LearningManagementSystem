@@ -1,8 +1,14 @@
 from typing import Optional, List, Dict, Any
+from uuid import UUID
 from fastapi import APIRouter, Depends, Request, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import settings
 from app.database import get_db
+from app.auth.rate_limit import limiter
+from app.email import templates
+from app.email.mailer import EmailNotSent, is_configured, mailer
+from app.models.models import User
 from app.auth.dependencies import require_admin, PermissionChecker, get_current_user
 from app.models.enums import Permission
 from app.admin.schemas import (
@@ -34,6 +40,26 @@ async def get_dashboard_stats(
     db: AsyncSession = Depends(get_db)
 ):
     return await admin_service.get_dashboard_stats(db)
+
+
+@router.get("/email")
+async def get_email_status(current_user: dict = Depends(require_admin)):
+    return {"configured": is_configured(), "host": settings.SMTP_HOST or None, "from": settings.EMAIL_FROM or settings.SMTP_USERNAME or None}
+
+
+@router.post("/email/test")
+async def send_test_email(current_user: dict = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    """Send one email to the signed-in administrator, and say what went wrong if it fails."""
+    limiter.hit(f"test-email:{current_user['userId']}", 10, 3600)
+    user = await db.get(User, UUID(current_user["userId"]))
+    try:
+        if await mailer.send_now([templates.test_email(user)]):
+            raise EmailNotSent("The mail server closed the connection.")
+    except EmailNotSent as error:
+        raise HTTPException(status_code=502, detail=str(error))
+    if is_configured():
+        return {"message": f"Test email sent to {user.email}."}
+    return {"message": f"Email is not set up yet. The test email was saved to the {settings.EMAIL_OUTBOX} folder."}
 
 
 # -------------------------------------------------------------

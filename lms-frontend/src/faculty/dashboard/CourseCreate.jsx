@@ -19,6 +19,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import facultyApi from "../../utils/facultyApi";
+import ConfirmationModal from "../../components/common/ConfirmationModal";
 import CustomSelect from "../../components/common/CustomSelect";
 
 // Constants for validation
@@ -141,6 +142,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
   const [errorMessage, setErrorMessage] = useState("");
   const [validationErrors, setValidationErrors] = useState({});
   const [createdCourse, setCreatedCourse] = useState(null);
+  const [lessonsToDelete, setLessonsToDelete] = useState([]);
 
   const fileInputRefs = useRef({});
   const abortControllerRef = useRef(null);
@@ -411,14 +413,32 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
     [addContentToSection]
   );
 
-  // Create or update course and upload content
-  const handleSubmit = async (e) => {
+  // Saved lessons that are gone from the form, also those in removed sections
+  const removedLessons = () => {
+    const kept = new Set(sections.flatMap((section) => section.contents.map((content) => content.id)));
+    return (editingCourse?.sections || [])
+      .flatMap((section) => section.contents)
+      .filter((content) => !kept.has(content.id));
+  };
+
+  const handleSubmit = (e) => {
     e.preventDefault();
     setErrorMessage("");
 
     if (!validateCourseForm()) {
       return;
     }
+    const removed = removedLessons();
+    if (removed.length > 0) {
+      setLessonsToDelete(removed); // cannot be undone, so ask first
+    } else {
+      saveCourse();
+    }
+  };
+
+  // Create or update course and upload content
+  const saveCourse = async () => {
+    setLessonsToDelete([]);
 
     setUploadStatus("creating");
     abortControllerRef.current = new AbortController();
@@ -474,6 +494,18 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
             await facultyApi.deleteSection(sectionId);
           } catch (error) {
             console.error(`Failed to delete section: ${sectionId}`, error);
+          }
+        }
+
+        // Delete lessons removed from sections that stay (the others went with their section)
+        const deletedWithSection = new Set(
+          editingCourse.sections
+            .filter((s) => sectionsToDelete.includes(s.id))
+            .flatMap((s) => s.contents.map((c) => c.id))
+        );
+        for (const lesson of removedLessons()) {
+          if (!deletedWithSection.has(lesson.id)) {
+            await facultyApi.deleteContent(lesson.id);
           }
         }
 
@@ -1412,6 +1444,18 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
           </button>
         </div>
       </form>
+
+      <ConfirmationModal
+        isOpen={lessonsToDelete.length > 0}
+        onClose={() => setLessonsToDelete([])}
+        onConfirm={saveCourse}
+        title={lessonsToDelete.length === 1 ? "Delete this lesson?" : `Delete ${lessonsToDelete.length} lessons?`}
+        message={`${lessonsToDelete.map((lesson) => lesson.title).join(", ")}. Students lose access and their progress in ${
+          lessonsToDelete.length === 1 ? "it" : "them"
+        }, and uploaded documents are deleted. This cannot be undone.`}
+        confirmText="Delete and save"
+        isDanger
+      />
     </div>
   );
 };

@@ -18,6 +18,8 @@ from app.models.enums import (
     AuditAction, Permission
 )
 from app.auth.service import AuthService
+from app.email import templates
+from app.email.mailer import mailer
 from app.admin.schemas import CreateUserSchema
 from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, default_llm_limits
 from app.rag.service import rag_service
@@ -401,9 +403,12 @@ class AdminService:
             raise HTTPException(status_code=404, detail="User not found")
 
         old_status = user.isActive
+        approved = is_active and user.status == UserStatus.PENDING
         user.isActive = is_active
         user.status = UserStatus.ACTIVE if is_active else UserStatus.INACTIVE
         await db.commit()
+        if approved:
+            mailer.send_later(templates.account_approved(user))
 
         action = AuditAction.USER_ACTIVATED.value if is_active else AuditAction.USER_DEACTIVATED.value
         await self.log_action(
@@ -519,7 +524,7 @@ class AdminService:
         if not user:
             raise HTTPException(status_code=404, detail="User not found")
 
-        user.password = AuthService.hash_password(new_password)
+        AuthService().change_password(user, new_password)
         await db.commit()
 
         await self.log_action(

@@ -130,6 +130,15 @@ const adminApi = {
     });
   },
 
+  // --- Comments and reviews. kind is "posts" or "reviews" ---
+  getModeration: async (kind, { search, page }) => {
+    return await apiClient(`/admin/moderation/${kind}`, { params: { search: search || undefined, page } });
+  },
+
+  removeModerated: async (kind, id) => {
+    return await apiClient(`/admin/moderation/${kind}/${id}`, { method: "DELETE" });
+  },
+
   // --- Quiz Oversight ---
   getQuizzes: async (params = {}) => {
     const query = new URLSearchParams();

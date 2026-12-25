@@ -62,3 +62,6 @@ uploads/
 
 # Emails saved during development; they contain sign-in links
 /outbox
+
+# Homework files
+/private_files

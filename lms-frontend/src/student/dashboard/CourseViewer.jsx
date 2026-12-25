@@ -21,6 +21,7 @@ import {
   SkipBack,
   SkipForward,
   MessageSquare,
+  NotebookPen,
   ClipboardCheck,
 } from "lucide-react";
 import authApi from "../../utils/authApi";
@@ -31,7 +32,9 @@ import CourseQuizList from "./CourseQuizList";
 import { getApiBaseUrl } from "../../utils/apiClient";
 import useLessonReporter from "../hooks/useLessonReporter";
 import DocumentViewer from "../components/DocumentViewer";
+import CourseAssignments from "../components/assignments/CourseAssignments";
 import CourseReviews from "../components/reviews/CourseReviews";
+import LessonQuestions from "../../components/discussion/LessonQuestions";
 import Modal from "../../components/common/Modal";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
@@ -397,13 +400,13 @@ const SidebarSection = ({ section, selectedContent, onSelectContent, isDone }) =
   );
 };
 
-const TakeQuizButton = ({ onClick }) => (
+const RemainingButton = ({ remaining }) => (
   <button
-    onClick={onClick}
+    onClick={remaining.open}
     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
   >
     <ClipboardCheck className="w-4 h-4" />
-    Take the course quiz
+    {remaining.label}
   </button>
 );
 
@@ -419,7 +422,7 @@ const CertificateLink = ({ code }) => (
   </a>
 );
 
-const LessonFooter = ({ content, done, next, onComplete, onNext, onTakeQuiz }) => {
+const LessonFooter = ({ content, done, next, onComplete, onNext, remaining }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -465,12 +468,12 @@ const LessonFooter = ({ content, done, next, onComplete, onNext, onTakeQuiz }) =
           <ArrowRight className="w-4 h-4 flex-shrink-0" />
         </button>
       )}
-      {!next && onTakeQuiz && <TakeQuizButton onClick={onTakeQuiz} />}
+      {!next && remaining && <RemainingButton remaining={remaining} />}
     </div>
   );
 };
 
-const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgressChange }) => {
+const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignmentId, onBack, onProgressChange }) => {
   const courseId = initialCourse.courseId || initialCourse.id;
   const [progress, setProgress] = useState(null);
   const [courseData, setCourseData] = useState(null);
@@ -478,7 +481,8 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
   const [error, setError] = useState(null);
   const [selectedContent, setSelectedContent] = useState(null);
   const [showChat, setShowChat] = useState(false);
-  const [showQuizzesView, setShowQuizzesView] = useState(false);
+  const [courseView, setCourseView] = useState("lessons"); // or "quizzes", "assignments"
+  const [sideTab, setSideTab] = useState("lessons"); // or "questions"
   const [showReviews, setShowReviews] = useState(false);
 
   const handleProgress = useCallback(
@@ -507,7 +511,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
         setError(null);
         // Reset selected content when course changes
         setSelectedContent(null);
-        setShowQuizzesView(false);
+        setCourseView(initialAssignmentId ? "assignments" : "lessons");
         setProgress(null);
         const [data] = await Promise.all([studentApi.getEnrolledCourseContent(courseId), refreshProgress()]);
         setCourseData(data);
@@ -523,11 +527,11 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
     };
 
     fetchCourseContent();
-  }, [courseId, initialContentId, refreshProgress]);
+  }, [courseId, initialContentId, initialAssignmentId, refreshProgress]);
 
   const handleSelectContent = (content) => {
     setSelectedContent(content);
-    setShowQuizzesView(false);
+    setCourseView("lessons");
   };
 
   const lessons = courseData?.sections?.flatMap((section) => section.contents) || [];
@@ -542,12 +546,17 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
   const lessonToResume =
     lastOpened && !isDone(lastOpened) ? lastOpened : lessons.find((lesson) => !isDone(lesson));
 
-  // Published quizzes count towards the course but are not in the lesson list
-  const onlyQuizzesLeft = progress?.status === "active" && progress.totalItems > 0 && !lessonToResume;
-  const openQuizzes = () => {
+  const openView = (view) => {
     setSelectedContent(null);
-    setShowQuizzesView(true);
+    setCourseView(view);
   };
+  // Quizzes and assignments count towards the course but are not in the lesson list
+  const lessonsDone = progress?.status === "active" && progress.totalItems > 0 && !lessonToResume;
+  const remaining = !lessonsDone
+    ? null
+    : progress.quizzesLeft > 0
+      ? { text: "All lessons are done. The quiz is still open.", label: "Take the course quiz", open: () => openView("quizzes") }
+      : { text: "All lessons are done. There is work you have not handed in.", label: "Open assignments", open: () => openView("assignments") };
 
   const renderContentViewer = () => {
     if (!selectedContent) {
@@ -580,10 +589,10 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
                   {lessonToResume.title}
                 </button>
               </>
-            ) : onlyQuizzesLeft ? (
+            ) : remaining ? (
               <>
-                <p className="text-gray-500 mb-4">All lessons are done. Only the quiz is left.</p>
-                <TakeQuizButton onClick={openQuizzes} />
+                <p className="text-gray-500 mb-4">{remaining.text}</p>
+                <RemainingButton remaining={remaining} />
               </>
             ) : (
               <p className="text-gray-500">Select a lesson to start learning</p>
@@ -716,20 +725,21 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
           >
             <Star className="w-4 h-4" /> Reviews
           </button>
-          <button
-            onClick={() => {
-              setShowQuizzesView(!showQuizzesView);
-              if (!showQuizzesView) setSelectedContent(null);
-            }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-              showQuizzesView
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'text-amber-700 bg-amber-50 hover:bg-amber-100'
-            }`}
-          >
-            <ClipboardCheck className="w-4 h-4" />
-            <span>Course Quizzes</span>
-          </button>
+          {[
+            { view: "quizzes", label: "Quizzes", icon: ClipboardCheck },
+            { view: "assignments", label: "Assignments", icon: NotebookPen },
+          ].map((tab) => (
+            <button
+              key={tab.view}
+              onClick={() => openView(courseView === tab.view ? "lessons" : tab.view)}
+              aria-pressed={courseView === tab.view}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                courseView === tab.view ? "bg-amber-600 text-white" : "text-amber-800 bg-amber-50 hover:bg-amber-100"
+              }`}
+            >
+              <tab.icon className="w-4 h-4" /> {tab.label}
+            </button>
+          ))}
           <button
             onClick={() => setShowChat(!showChat)}
             className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all transform hover:scale-105 ${showChat
@@ -747,7 +757,11 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
       <div className="flex-1 flex overflow-hidden">
         {/* Content Viewer */}
         <div className="flex-1 min-w-0 overflow-hidden flex flex-col">
-          {showQuizzesView ? (
+          {courseView === "assignments" ? (
+            <div className="h-full overflow-y-auto p-6 bg-gray-50">
+              <CourseAssignments key={courseId} courseId={courseId} initialAssignmentId={initialAssignmentId} onChanged={refreshProgress} />
+            </div>
+          ) : courseView === "quizzes" ? (
             <div className="h-full overflow-y-auto p-4 bg-gray-50">
               <CourseQuizList
                 courseId={courseId}
@@ -766,7 +780,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
                   next={nextLesson}
                   onComplete={() => report({ completed: true })}
                   onNext={handleSelectContent}
-                  onTakeQuiz={onlyQuizzesLeft ? openQuizzes : undefined}
+                  remaining={remaining}
                 />
               )}
             </>
@@ -775,6 +789,27 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
 
         {/* Course Sidebar */}
         <div className="w-80 bg-white overflow-y-auto flex-shrink-0">
+          {selectedContent && (
+            <div role="tablist" className="flex border-b border-gray-200">
+              {[["lessons", "Lessons"], ["questions", "Questions"]].map(([id, label]) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={sideTab === id}
+                  onClick={() => setSideTab(id)}
+                  className={`flex-1 py-3 text-sm font-semibold border-b-2 ${
+                    sideTab === id ? "border-indigo-600 text-indigo-700" : "border-transparent text-gray-500 hover:text-gray-800"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {selectedContent && sideTab === "questions" ? (
+            <LessonQuestions key={selectedContent.id} contentId={selectedContent.id} />
+          ) : (
+          <>
           <div className="p-4 border-b border-gray-200">
             <h3 className="font-semibold text-gray-900">Course Content</h3>
             <p className="text-sm text-gray-500 mt-1">
@@ -793,6 +828,8 @@ const CourseViewer = ({ course: initialCourse, initialContentId, onBack, onProgr
               />
             ))}
           </div>
+          </>
+          )}
         </div>
 
         {/* AI Chat Panel */}

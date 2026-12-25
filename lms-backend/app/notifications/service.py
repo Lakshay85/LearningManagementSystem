@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
 from app.clock import to_iso, utcnow
+from app.database import AsyncSessionLocal
 from app.email import templates
 from app.email.mailer import Email, mailer
 from app.models.models import Notification, NotificationPreference, User
@@ -17,6 +18,7 @@ from app.notifications.schemas import CreateNotificationSchema, NotificationQuer
 EMAILED_TYPES = {
     NotificationType.ENROLLMENT_SUCCESS, NotificationType.NEW_ENROLLMENT, NotificationType.CONTENT_ADDED,
     NotificationType.COURSE_PUBLISHED, NotificationType.SYSTEM_ANNOUNCEMENT, NotificationType.REMINDER,
+    NotificationType.ASSIGNMENT, NotificationType.DISCUSSION,
 }
 
 
@@ -25,6 +27,7 @@ class NotificationService:
         # Map of userId -> list of active asyncio.Queue objects for real-time SSE streaming
         self.sse_queues: Dict[str, List[asyncio.Queue]] = {}
         self._lock = asyncio.Lock()
+        self._tasks = set()
 
     async def register_queue(self, user_id: str) -> asyncio.Queue:
         async with self._lock:
@@ -108,6 +111,22 @@ class NotificationService:
         })
 
         return notification
+
+    def tell_later(self, user_ids: List[Any], type: NotificationType, title: str, message: str, course_id: Any) -> None:
+        """Notify people in the background, so that the request does not wait for every one of them."""
+        if user_ids:
+            task = asyncio.create_task(self._tell([str(i) for i in user_ids], type, title, message, str(course_id)))
+            self._tasks.add(task)
+            task.add_done_callback(self._tasks.discard)
+
+    async def _tell(self, user_ids: List[str], type: NotificationType, title: str, message: str, course_id: str) -> None:
+        try:
+            async with AsyncSessionLocal() as db:
+                await self.create_for_multiple_users(db, user_ids, CreateNotificationSchema(
+                    userId="", type=type, title=title, message=message,
+                    referenceType=NotificationReferenceType.COURSE, referenceId=course_id, metadata={"courseId": course_id}))
+        except Exception as e:
+            print(f"Failed to notify {len(user_ids)} users: {e.__class__.__name__}: {e}")
 
     async def create_for_multiple_users(
         self,
@@ -304,7 +323,7 @@ class NotificationService:
         allowed_keys = [
             "emailNotifications", "pushNotifications", "inAppNotifications",
             "courseUpdates", "enrollmentAlerts", "newContentAlerts",
-            "systemAnnouncements", "reminderNotifications"
+            "systemAnnouncements", "reminderNotifications", "assignmentAlerts", "discussionAlerts"
         ]
 
         for key in allowed_keys:
@@ -324,6 +343,10 @@ class NotificationService:
         if type in (NotificationType.CONTENT_ADDED, NotificationType.VIDEO_UPLOADED,
                     NotificationType.VIDEO_PROCESSED, NotificationType.DOCUMENT_UPLOADED):
             return pref.newContentAlerts
+        if type == NotificationType.ASSIGNMENT:
+            return pref.assignmentAlerts
+        if type == NotificationType.DISCUSSION:
+            return pref.discussionAlerts
         if type == NotificationType.SYSTEM_ANNOUNCEMENT:
             return pref.systemAnnouncements
         if type == NotificationType.REMINDER:

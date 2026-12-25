@@ -27,9 +27,11 @@ This is the core backend API for the Learning Management System, built with **Py
 ```
 lms-backend/
 ├── app/
+│   ├── assignments/    # Assignments, submissions, grading
 │   ├── auth/           # Authentication routes & JWT strategies
 │   ├── chat/           # Chat session & message persistence
 │   ├── courses/        # Course and syllabus routers & schemas
+│   ├── discussions/    # Questions and answers under lessons
 │   ├── documents/      # Document management & file routers
 │   ├── health/         # API Healthcheck endpoint
 │   ├── ingestion/      # Ingestion queue & background jobs
@@ -95,6 +97,13 @@ python -m uvicorn app.main:app --port 8000 --reload
 Without SMTP settings, emails are saved as `.eml` files in `lms-backend/outbox` so that links can be tried locally.
 To send real ones, fill in the SMTP values in `.env` (examples for Gmail, Brevo and Resend are in `.env.example`),
 restart, and use **System Settings > Email > Send a test email to me** as an administrator.
+
+---
+
+## Homework files
+
+Files of assignments are kept in `PRIVATE_FILES_PATH` (by default `lms-backend/private_files`, in Docker the volume
+`lms_private_files`). They are never public and never sent to a CDN. Back this folder up together with the database.
 
 ---
 

@@ -34,6 +34,9 @@ from app.payments.router import router as payments_router
 from app.progress.router import router as progress_router
 from app.certificates.router import router as certificates_router
 from app.reviews.router import router as reviews_router
+from app.assignments.router import router as assignments_router
+from app.discussions.router import router as discussions_router
+from app.admin.moderation import router as moderation_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -108,6 +111,9 @@ app.include_router(payments_router)
 app.include_router(progress_router)
 app.include_router(certificates_router)
 app.include_router(reviews_router)
+app.include_router(assignments_router)
+app.include_router(discussions_router)
+app.include_router(moderation_router)
 
 @app.get("/")
 def read_root():

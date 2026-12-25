@@ -1,8 +1,10 @@
 """Learning progress. The browser reports what a student viewed; completion, percentages and time are
 worked out here, so a page cannot simply claim that a course is finished.
 
-A course is made of its lessons (videos, documents, text) and its published quizzes. A lesson is done
-when the student marks it or watches 90% of the video; a quiz is done when it is submitted.
+A course is made of its lessons (videos, documents, text), its published quizzes and its published assignments.
+A lesson is done when the student marks it or watches 90% of the video; a quiz when it is submitted; an
+assignment when it is handed in, until the teacher returns it for changes. An assignment that closed before the
+student joined does not count for them.
 """
 import uuid
 from datetime import date, timedelta
@@ -20,7 +22,7 @@ from app.certificates import service as certificates
 from app.courses.access import ENROLLED_STATUSES, is_enrolled, parse_id
 from app.models.enums import ContentType, EnrollmentStatus, QuizStatus
 from app.models.models import (
-    Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, LearningActivity,
+    Assignment, AssignmentSubmission, Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, LearningActivity,
     Quiz, QuizSubmission, Video,
 )
 
@@ -49,7 +51,8 @@ async def add_activity(db: AsyncSession, student_id: UUID, course_id: UUID, seco
               "itemsCompleted": LearningActivity.itemsCompleted + row.excluded.itemsCompleted}))
 
 
-async def _course_items(db: AsyncSession, course_id: UUID, student_id: UUID) -> Dict[str, Any]:
+async def _course_items(db: AsyncSession, enrollment: CourseEnrollment) -> Dict[str, Any]:
+    course_id, student_id = enrollment.courseId, enrollment.studentId
     lessons = set((await db.execute(select(CourseContent.id).where(
         CourseContent.courseId == course_id, COUNTS_AS_LESSON))).scalars())
     quizzes = set((await db.execute(select(Quiz.id).where(
@@ -60,10 +63,18 @@ async def _course_items(db: AsyncSession, course_id: UUID, student_id: UUID) -> 
     submitted = set((await db.execute(
         select(QuizSubmission.quizId).join(Quiz, Quiz.id == QuizSubmission.quizId)
         .where(Quiz.courseId == course_id, QuizSubmission.studentId == student_id))).scalars())
+    assignments = set((await db.execute(select(Assignment.id).where(
+        Assignment.courseId == course_id, Assignment.publishedAt.is_not(None),
+        or_(Assignment.allowLate, Assignment.dueAt.is_(None), Assignment.dueAt > enrollment.enrolledAt)))).scalars())
+    handed_in = set((await db.execute(select(AssignmentSubmission.assignmentId).where(
+        AssignmentSubmission.studentId == student_id, AssignmentSubmission.assignmentId.in_(assignments),
+        AssignmentSubmission.status != "returned"))).scalars())
     done = {p.contentId for p in viewed if p.completedAt} & lessons
     return {
         "viewed": viewed, "submitted": submitted,
-        "total": len(lessons) + len(quizzes), "done": len(done) + len(submitted & quizzes),
+        "total": len(lessons) + len(quizzes) + len(assignments),
+        "done": len(done) + len(submitted & quizzes) + len(handed_in),
+        "quizzes_left": len(quizzes - submitted), "assignments_left": len(assignments - handed_in),
     }
 
 
@@ -78,7 +89,7 @@ async def refresh_course(db: AsyncSession, course_id: UUID, student_id: UUID) ->
     )).scalar_one_or_none()
     if not enrollment:
         raise HTTPException(status_code=403, detail="You are not enrolled in this course")
-    items = await _course_items(db, course_id, student_id)
+    items = await _course_items(db, enrollment)
     if enrollment.status != EnrollmentStatus.COMPLETED.value:
         enrollment.progress = round(items["done"] * 100 / items["total"], 2) if items["total"] else 0
         if items["total"] and items["done"] == items["total"]:
@@ -99,6 +110,8 @@ def _course_state(enrollment: CourseEnrollment, items: Dict[str, Any]) -> Dict[s
         "completedAt": to_iso(enrollment.completedAt),
         "completedItems": items["done"],
         "totalItems": items["total"],
+        "quizzesLeft": items["quizzes_left"],
+        "assignmentsLeft": items["assignments_left"],
         "lessons": {str(p.contentId): {"positionSeconds": p.positionSeconds, "completed": p.completedAt is not None}
                     for p in items["viewed"]},
         "completedQuizIds": sorted(str(q) for q in items["submitted"]),
@@ -164,6 +177,35 @@ async def record_quiz_submission(db: AsyncSession, course_id: UUID, student_id: 
     await add_activity(db, student_id, course_id, items=1)
     if await is_enrolled(db, course_id, student_id):  # an expired attempt may be closed after a refund
         await refresh_course(db, course_id, student_id)
+
+
+async def record_work(db: AsyncSession, course_id: UUID, student_id: UUID, *, counts: bool) -> None:
+    """An assignment was handed in, returned or graded. The caller commits."""
+    if counts:
+        await add_activity(db, student_id, course_id, items=1)
+    if await is_enrolled(db, course_id, student_id):
+        await refresh_course(db, course_id, student_id)
+
+
+async def _due_soon(db: AsyncSession, student_id: UUID) -> List[Dict[str, Any]]:
+    """Assignments still to hand in: returned ones first, then by due date."""
+    rows = (await db.execute(
+        select(Assignment, Course.title, AssignmentSubmission.status)
+        .join(Course, Course.id == Assignment.courseId)
+        .join(CourseEnrollment, and_(CourseEnrollment.courseId == Assignment.courseId,
+                                     CourseEnrollment.studentId == student_id,
+                                     CourseEnrollment.status.in_(ENROLLED_STATUSES)))
+        .outerjoin(AssignmentSubmission, and_(AssignmentSubmission.assignmentId == Assignment.id,
+                                              AssignmentSubmission.studentId == student_id))
+        .where(Assignment.publishedAt.is_not(None),
+               or_(AssignmentSubmission.status == "returned",
+                   and_(AssignmentSubmission.id.is_(None),
+                        or_(Assignment.allowLate, Assignment.dueAt.is_(None), Assignment.dueAt > utcnow()))))
+        .order_by(AssignmentSubmission.status.nulls_last(), Assignment.dueAt.asc().nulls_last(), Assignment.publishedAt)
+        .limit(5))).all()
+    return [{"id": str(a.id), "title": a.title, "courseId": str(a.courseId), "courseTitle": title,
+             "dueAt": to_iso(a.dueAt), "isPastDue": bool(a.dueAt and a.dueAt < utcnow()),
+             "isReturned": status == "returned"} for a, title, status in rows]
 
 
 def _streak(days: List[date], today: date) -> int:
@@ -235,6 +277,7 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         "streakDays": _streak(days, today),
         "activity": [{"date": d.isoformat(), "seconds": int(seconds.get(d, 0))} for d in week],
         "continueLearning": resume,
+        "assignments": await _due_soon(db, student_id),
         "courses": [{
             "courseId": str(e.courseId), "title": e.course.title,
             "instructor": f"{e.course.instructor.firstName} {e.course.instructor.lastName}",

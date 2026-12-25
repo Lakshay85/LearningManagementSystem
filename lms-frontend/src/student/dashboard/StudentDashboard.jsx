@@ -17,6 +17,7 @@ function StudentDashboard() {
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [selectedEnrolledCourse, setSelectedEnrolledCourse] = useState(null);
   const [startContentId, setStartContentId] = useState(null);
+  const [startAssignmentId, setStartAssignmentId] = useState(null);
   const [loadingEnrolled, setLoadingEnrolled] = useState(true);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -43,16 +44,17 @@ function StudentDashboard() {
   }, [fetchEnrolledCourses]);
 
   // Handle viewing enrolled course
-  const handleViewEnrolledCourse = useCallback((enrollment, contentId = null) => {
+  const handleViewEnrolledCourse = useCallback((enrollment, contentId = null, assignmentId = null) => {
     setSelectedEnrolledCourse(enrollment);
     setStartContentId(contentId);
+    setStartAssignmentId(assignmentId);
     setActiveView("course-viewer");
   }, []);
 
   const openCourse = useCallback(
-    (courseId, contentId) => {
+    (courseId, contentId, assignmentId) => {
       const enrollment = enrolledCourses.find((item) => item.courseId === courseId);
-      handleViewEnrolledCourse(enrollment || { courseId }, contentId);
+      handleViewEnrolledCourse(enrollment || { courseId }, contentId, assignmentId);
     },
     [enrolledCourses, handleViewEnrolledCourse]
   );
@@ -106,6 +108,7 @@ function StudentDashboard() {
           <CourseViewer
             course={selectedEnrolledCourse}
             initialContentId={startContentId}
+            initialAssignmentId={startAssignmentId}
             onBack={handleBackFromCourseViewer}
             onProgressChange={handleProgressChange}
           />
@@ -119,6 +122,7 @@ function StudentDashboard() {
             onToggleNotifications={() => setShowNotifications(true)}
             onContinue={openCourse}
             onOpenCourse={openCourse}
+            onOpenAssignment={(courseId, assignmentId) => openCourse(courseId, null, assignmentId)}
             onBrowseCourses={() => setActiveView("courses")}
           />
         );

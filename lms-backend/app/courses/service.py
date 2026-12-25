@@ -16,6 +16,8 @@ from app.courses.access import (
 )
 from app.models.models import Course, CourseSection, CourseContent, CourseEnrollment, Document, User, Video
 from app.models.enums import ContentType, DocumentType, DocumentVisibility, CourseStatus, CourseVisibility, EnrollmentStatus
+from app.assignments.files import stored_paths
+from app.storage import private_files
 from app.storage.service import storage_service
 from app.messaging.service import messaging_service
 from app.messaging.events import (
@@ -250,8 +252,10 @@ class CourseService:
 
     async def delete_course(self, db: AsyncSession, id: str, instructor_id: str):
         course = await self.get_course_by_id(db, id, instructor_id)
+        homework = await stored_paths(db, course_id=course.id)
         await db.delete(course)
         await db.commit()
+        private_files.delete(homework)
         await rag_service.delete_course_material(id)
 
     async def get_published_courses(

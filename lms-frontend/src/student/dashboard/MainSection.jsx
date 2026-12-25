@@ -5,7 +5,7 @@ import WeekChart from "../components/WeekChart";
 import LmsLogo from "../../components/common/LmsLogo";
 import notificationApi from "../../utils/notificationApi";
 import studentApi from "../../utils/studentApi";
-import { formatLearningTime } from "../../utils/formatTime";
+import { formatDateTime, formatLearningTime } from "../../utils/formatTime";
 
 const Card = ({ title, subtitle, className = "", children }) => (
   <section className={`bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-100 ${className}`}>
@@ -34,7 +34,7 @@ const WelcomeCard = ({ name, data, onContinue, onBrowseCourses }) => {
 
   let message = "Enroll in a course to start learning.";
   if (next) message = `Up next in ${next.courseTitle}: ${next.lesson.title}`;
-  else if (activeCourses > 0) message = "Your lessons are done. Submit the remaining quizzes to finish your courses.";
+  else if (activeCourses > 0) message = "Your lessons are done. Finish the remaining quizzes and assignments to complete your courses.";
   else if (data.courses.length > 0) message = "You've finished every course you enrolled in. Ready for another?";
 
   return (
@@ -119,7 +119,36 @@ const CourseProgressList = ({ courses, onOpenCourse, onBrowseCourses }) => {
   );
 };
 
-const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onBrowseCourses }) => {
+const AssignmentsDue = ({ assignments, onOpen }) => (
+  <Card title="To hand in" className="mb-8">
+    <ul className="-mx-3 -my-2">
+      {assignments.map((assignment) => (
+        <li key={assignment.id}>
+          <button
+            onClick={() => onOpen(assignment.courseId, assignment.id)}
+            className="w-full text-left p-3 rounded-2xl hover:bg-slate-50 transition-colors flex items-center justify-between gap-4"
+          >
+            <span className="min-w-0">
+              <span className="block font-semibold text-sm text-slate-900 truncate">{assignment.title}</span>
+              <span className="block text-xs text-slate-500">{assignment.courseTitle}</span>
+            </span>
+            <span className={`text-xs font-semibold shrink-0 ${assignment.isPastDue || assignment.isReturned ? "text-rose-700" : "text-slate-600"}`}>
+              {assignment.isReturned
+                ? "Returned for changes"
+                : assignment.isPastDue
+                  ? "Overdue"
+                  : assignment.dueAt
+                    ? `Due ${formatDateTime(assignment.dueAt)}`
+                    : "No due date"}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </Card>
+);
+
+const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onOpenAssignment, onBrowseCourses }) => {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -193,6 +222,8 @@ const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onBrowse
             onContinue={onContinue}
             onBrowseCourses={onBrowseCourses}
           />
+
+          {data.assignments.length > 0 && <AssignmentsDue assignments={data.assignments} onOpen={onOpenAssignment} />}
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
             <Stat

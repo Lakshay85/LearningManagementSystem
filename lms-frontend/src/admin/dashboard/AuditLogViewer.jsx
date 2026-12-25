@@ -96,6 +96,8 @@ const AuditLogViewer = () => {
               <option value="llm.limit_changed">LLM Quota Changed</option>
               <option value="course.unpublished">Course Unpublished</option>
               <option value="content.removed">Content Removed</option>
+              <option value="post.removed">Question or Reply Removed</option>
+              <option value="review.removed">Review Removed</option>
               <option value="quiz.removed">Quiz Archived</option>
               <option value="system.setting_changed">Setting Changed</option>
             </CustomSelect>

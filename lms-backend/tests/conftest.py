@@ -228,6 +228,7 @@ async def world(pg_session, tmp_path, monkeypatch):
 
     monkeypatch.chdir(tmp_path)
     (tmp_path / "uploads").mkdir()
+    monkeypatch.setattr(settings, "PRIVATE_FILES_PATH", str(tmp_path / "private"))
     (tmp_path / "uploads" / "n.pdf").write_bytes(b"pdf")
     (tmp_path / "uploads" / "v.mp4").write_bytes(b"0123456789")
     transport = httpx.ASGITransport(app=app)

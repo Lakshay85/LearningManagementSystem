@@ -17,12 +17,14 @@ from app.models.enums import (
     UserRole, UserStatus, CourseStatus, QuizStatus,
     AuditAction, Permission
 )
+from app.assignments.files import stored_paths
 from app.auth.service import AuthService
 from app.email import templates
 from app.email.mailer import mailer
 from app.admin.schemas import CreateUserSchema
 from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, default_llm_limits
 from app.rag.service import rag_service
+from app.storage import private_files
 
 logger = logging.getLogger(__name__)
 
@@ -558,8 +560,12 @@ class AdminService:
             raise HTTPException(status_code=404, detail="User not found")
 
         email = user.email
+        homework = await stored_paths(db, student_id=user.id)
+        for course_id in (await db.execute(select(Course.id).where(Course.instructorId == user.id))).scalars():
+            homework += await stored_paths(db, course_id=course_id)
         await db.delete(user)
         await db.commit()
+        private_files.delete(homework)
 
         await self.log_action(
             db=db,

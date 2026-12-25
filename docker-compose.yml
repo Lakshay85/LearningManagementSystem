@@ -43,6 +43,8 @@ services:
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
     ports:
       - '3000:3000'
+    volumes:
+      - lms_private_files:/app/private_files  # homework
     depends_on:
       lms-postgres:
         condition: service_healthy
@@ -70,6 +72,8 @@ services:
 
 volumes:
   lms_postgres_data:
+    driver: local
+  lms_private_files:
     driver: local
 
 networks:

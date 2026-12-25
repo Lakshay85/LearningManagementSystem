@@ -7,6 +7,7 @@ import {
   BookOpen,
   FolderOpen,
   ClipboardCheck,
+  MessageSquareWarning,
   Cpu,
   History,
   Settings,
@@ -68,6 +69,7 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
         { icon: BookOpen, label: "Courses", id: "courses" },
         { icon: FolderOpen, label: "Content & Files", id: "content" },
         { icon: ClipboardCheck, label: "Quizzes", id: "quizzes" },
+        { icon: MessageSquareWarning, label: "Comments & Reviews", id: "moderation" },
       ],
     },
     {

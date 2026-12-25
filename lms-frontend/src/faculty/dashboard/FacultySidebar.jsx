@@ -19,6 +19,8 @@ import {
   List,
   ListCollapse,
   ClipboardCheck,
+  MessageCircleQuestion,
+  NotebookPen,
 } from "lucide-react";
 import { Tooltip } from "react-tooltip";
 
@@ -54,6 +56,8 @@ const FacultySidebar = ({ activeTab, setActiveTab }) => {
     { icon: Video, label: "My Videos", id: "videos" },
     { icon: BookOpen, label: "Courses", id: "courses" },
     { icon: ClipboardCheck, label: "Quizzes", id: "quizzes" },
+    { icon: NotebookPen, label: "Assignments", id: "assignments" },
+    { icon: MessageCircleQuestion, label: "Questions", id: "questions" },
     { icon: Users, label: "Students", id: "students" },
     { icon: BarChart3, label: "Analytics", id: "analytics" },
   ];

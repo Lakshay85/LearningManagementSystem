@@ -9,7 +9,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | 2 | Progress tracking and real dashboards | Done |
 | 3 | Certificates, reviews, previews, quiz upgrades | Done |
 | 4 | Accounts and email | Done |
-| 5 | Assignments and discussions | Planned |
+| 5 | Assignments and discussions | Done |
 | 6 | AI for videos and study tools | Planned |
 | 7 | Parent portal, live classes, calendar | Planned |
 | 8 | Coupons and faculty earnings | Planned |
@@ -83,9 +83,17 @@ every published quiz passed. A refund withdraws it.
 Notification emails only go to confirmed addresses. Sign-in limits are counted in memory by each server process.
 
 ## Phase 5: assignments and discussions
-- Assignments: due dates, file submission, grading, feedback
-- Questions and answers under each lesson
-- Tools for admins to remove comments and reviews
+- [x] Assignments with instructions, files, points and a due date; late work can be accepted or refused
+- [x] Students hand in text and up to 5 files, and can send a new version until it is graded
+- [x] Teachers grade with feedback, or return work for changes
+- [x] Homework files are private: only the student, the course's teacher and admins can download them
+- [x] Assignments count towards course progress, and the dashboard lists what is still to hand in
+- [x] Questions and answers under each lesson, with an inbox of open questions for teachers
+- [x] Notifications for both, each with its own setting
+- [x] Admins can search and remove questions, replies and reviews; removals are in the audit log
+
+An assignment that closed before a student joined does not count for them. A student who misses the date while
+enrolled can finish the course only after the teacher moves the date or accepts late work.
 
 ## Phase 6: AI for videos and study tools
 - Background worker, so uploads stop waiting for AI processing

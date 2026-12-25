@@ -16,6 +16,8 @@ import Settings from "./settings/Settings";
 import NotificationSection from "../../components/NotificationSection";
 import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 import { applyThemeFonts } from "./settings/themeUtils";
+import AssignmentManager from "./assignments/AssignmentManager";
+import QuestionInbox from "./QuestionInbox";
 import QuizManager from "./quiz/QuizManager";
 import QuizBuilder from "./quiz/QuizBuilder";
 import QuizSubmissions from "./quiz/QuizSubmissions";
@@ -67,6 +69,10 @@ function FacultyDashboard() {
             setViewingQuizId={setViewingQuizId}
           />
         );
+      case "assignments":
+        return <AssignmentManager />;
+      case "questions":
+        return <QuestionInbox />;
       case "quiz-builder":
         return (
           <QuizBuilder

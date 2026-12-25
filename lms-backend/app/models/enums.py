@@ -115,6 +115,8 @@ class NotificationType(str, Enum):
     DOCUMENT_UPLOADED = 'document_uploaded'
     SYSTEM_ANNOUNCEMENT = 'system_announcement'
     REMINDER = 'reminder'
+    ASSIGNMENT = 'assignment'
+    DISCUSSION = 'discussion'
 
 class NotificationReferenceType(str, Enum):
     COURSE = 'course'
@@ -162,6 +164,8 @@ class AuditAction(str, Enum):
     LLM_LIMIT_CHANGED = 'llm.limit_changed'
     COURSE_UNPUBLISHED = 'course.unpublished'
     CONTENT_REMOVED = 'content.removed'
+    POST_REMOVED = 'post.removed'
+    REVIEW_REMOVED = 'review.removed'
     QUIZ_REMOVED = 'quiz.removed'
     SYSTEM_SETTING_CHANGED = 'system.setting_changed'
     ADMIN_LOGIN = 'admin.login'

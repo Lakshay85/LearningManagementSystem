@@ -300,6 +300,43 @@ POST /admin/email/test           sends a test email to the administrator
 ```
 Too many attempts are answered with `429` and a `Retry-After` header.
 
+### Assignments
+```
+GET    /assignments/course/:courseId            teachers also see drafts and counts; students see their own work
+GET    /assignments/:id
+POST   /assignments                             (Faculty)
+PATCH  /assignments/:id                         (Faculty)
+DELETE /assignments/:id                         (Faculty) also deletes what students handed in
+POST   /assignments/:id/publish                 (Faculty)
+POST   /assignments/:id/files                   (Faculty) form field `files`
+GET    /assignments/:id/submissions             (Faculty) submissions, and who has not handed in
+PUT    /assignments/submissions/:id/grade       (Faculty) {"points": 17.5, "feedback": "..."}
+PUT    /assignments/submissions/:id/return      (Faculty) {"feedback": "..."}
+PUT    /assignments/:id/submission              (Student) form fields `text`, `files`, and `keep` (ids of earlier files)
+GET    /assignments/files/:fileId               download
+DELETE /assignments/files/:fileId               (Faculty) a file of the assignment itself
+```
+**Body (POST):** `{"courseId": "...", "title": "...", "instructions": "...", "dueAt": "2026-12-27T11:30:00Z", "allowLate": true, "maxPoints": 20}`
+
+A submission is `submitted`, `returned` or `graded`. Up to 5 files of 20 MB each.
+
+### Questions under Lessons
+```
+GET    /courses/content/:contentId/posts?page=1
+POST   /courses/content/:contentId/posts        {"body": "...", "parentId": null}   parentId makes it a reply
+PATCH  /posts/:postId                           {"body": "..."}
+DELETE /posts/:postId
+GET    /faculty/questions?unanswered=true&page=1    questions in all courses of the teacher
+```
+
+### Moderation (Admin)
+```
+GET    /admin/moderation/posts?search=&page=1
+GET    /admin/moderation/reviews?search=&page=1
+DELETE /admin/moderation/posts/:id
+DELETE /admin/moderation/reviews/:id
+```
+
 ---
 
 ## Documents

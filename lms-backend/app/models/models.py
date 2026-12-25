@@ -485,12 +485,94 @@ class CourseReview(Base):
     )
 
 
+class Assignment(Base):
+    """Homework for a course. Students see it once publishedAt is set."""
+    __tablename__ = 'assignments'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    title = Column(String(200), nullable=False)
+    instructions = Column(Text, nullable=True)
+    dueAt = Column(DateTime, nullable=True)
+    allowLate = Column(Boolean, nullable=False, default=True, server_default='true')
+    maxPoints = Column(Integer, nullable=False, default=100, server_default='100')
+    publishedAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (Index('ix_assignments_courseId', 'courseId'),)
+
+
+class AssignmentSubmission(Base):
+    """One per student, replaced when they hand in again. 'returned' means the teacher asked for changes."""
+    __tablename__ = 'assignment_submissions'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    assignmentId = Column(UUID(as_uuid=True), ForeignKey('assignments.id', ondelete='CASCADE'), nullable=False)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    text = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False)
+    submittedAt = Column(DateTime, nullable=False)
+    isLate = Column(Boolean, nullable=False)
+    points = Column(Numeric(6, 2), nullable=True)
+    feedback = Column(Text, nullable=True)
+    reviewedAt = Column(DateTime, nullable=True)
+
+    student = orm_relationship("User")
+
+    __table_args__ = (
+        UniqueConstraint('assignmentId', 'studentId', name='uq_assignment_submissions_student'),
+        CheckConstraint("status IN ('submitted', 'returned', 'graded')", name='ck_assignment_submissions_status'),
+        Index('ix_assignment_submissions_studentId', 'studentId'),
+    )
+
+
+class AssignmentFile(Base):
+    """A file the teacher attached, or, with a submissionId, one a student handed in."""
+    __tablename__ = 'assignment_files'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    assignmentId = Column(UUID(as_uuid=True), ForeignKey('assignments.id', ondelete='CASCADE'), nullable=False)
+    submissionId = Column(UUID(as_uuid=True), ForeignKey('assignment_submissions.id', ondelete='CASCADE'), nullable=True)
+    name = Column(String(255), nullable=False)
+    path = Column(String, nullable=False)
+    size = Column(Integer, nullable=False)
+    createdAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (
+        Index('ix_assignment_files_assignmentId', 'assignmentId'),
+        Index('ix_assignment_files_submissionId', 'submissionId'),
+    )
+
+
+class LessonPost(Base):
+    """A question under a lesson, or, with a parentId, a reply to one."""
+    __tablename__ = 'lesson_posts'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    contentId = Column(UUID(as_uuid=True), ForeignKey('course_contents.id', ondelete='CASCADE'), nullable=False)
+    authorId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    parentId = Column(UUID(as_uuid=True), ForeignKey('lesson_posts.id', ondelete='CASCADE'), nullable=True)
+    body = Column(Text, nullable=True)  # empty once deletedAt is set
+    createdAt = Column(DateTime, nullable=False)
+    editedAt = Column(DateTime, nullable=True)
+    deletedAt = Column(DateTime, nullable=True)
+
+    author = orm_relationship("User")
+
+    __table_args__ = (
+        Index('ix_lesson_posts_contentId_createdAt', 'contentId', 'createdAt'),
+        Index('ix_lesson_posts_courseId_createdAt', 'courseId', 'createdAt'),
+        Index('ix_lesson_posts_parentId', 'parentId'),
+    )
+
+
 class Notification(Base):
     __tablename__ = 'notifications'
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     userId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    type = Column(pgEnum('course_published', 'course_updated', 'content_added', 'enrollment_success', 'new_enrollment', 'video_uploaded', 'video_processed', 'document_uploaded', 'system_announcement', 'reminder', name='notifications_type_enum', create_type=False), nullable=False)
+    type = Column(pgEnum('course_published', 'course_updated', 'content_added', 'enrollment_success', 'new_enrollment', 'video_uploaded', 'video_processed', 'document_uploaded', 'system_announcement', 'reminder', 'assignment', 'discussion', name='notifications_type_enum', create_type=False), nullable=False)
     title = Column(String, nullable=False)
     message = Column(Text, nullable=False)
     isRead = Column(Boolean, default=False)
@@ -524,6 +606,8 @@ class NotificationPreference(Base):
     newContentAlerts = Column(Boolean, default=True)
     systemAnnouncements = Column(Boolean, default=True)
     reminderNotifications = Column(Boolean, default=True)
+    assignmentAlerts = Column(Boolean, nullable=False, default=True, server_default='true')
+    discussionAlerts = Column(Boolean, nullable=False, default=True, server_default='true')
     createdAt = Column(DateTime, server_default=func.now())
     updatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
 

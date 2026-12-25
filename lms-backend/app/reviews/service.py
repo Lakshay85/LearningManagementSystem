@@ -26,7 +26,7 @@ def _payload(review: CourseReview) -> Dict[str, Any]:
     }
 
 
-async def _refresh_course_rating(db: AsyncSession, course_id: UUID) -> None:
+async def refresh_course_rating(db: AsyncSession, course_id: UUID) -> None:
     count, average = (await db.execute(select(func.count(CourseReview.id), func.avg(CourseReview.rating))
                                        .where(CourseReview.courseId == course_id))).one()
     await db.execute(update(Course).where(Course.id == course_id).values(ratingCount=count, averageRating=average or 0))
@@ -67,7 +67,7 @@ async def save_review(db: AsyncSession, course_id: str, user_id: str, rating: in
     await db.execute(insert(CourseReview).values(
         id=uuid.uuid4(), courseId=course_uuid, studentId=student_id, createdAt=now, **changes
     ).on_conflict_do_update(constraint="uq_course_reviews_course_student", set_=changes))
-    await _refresh_course_rating(db, course_uuid)
+    await refresh_course_rating(db, course_uuid)
     await db.commit()
 
 
@@ -75,5 +75,5 @@ async def delete_review(db: AsyncSession, course_id: str, user_id: str) -> None:
     course_uuid = parse_id(course_id)
     await db.execute(delete(CourseReview).where(
         CourseReview.courseId == course_uuid, CourseReview.studentId == parse_id(user_id, "User")))
-    await _refresh_course_rating(db, course_uuid)
+    await refresh_course_rating(db, course_uuid)
     await db.commit()

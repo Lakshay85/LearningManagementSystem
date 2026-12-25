@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     STORAGE_PROVIDER: str = "imagekit"
     STORAGE_LOCAL_PATH: str = "uploads"
     STORAGE_BASE_URL: str = "http://localhost:3000"
+    PRIVATE_FILES_PATH: str = "private_files"  # homework; never on the public CDN
 
     # ImageKit Configuration
     IMAGEKIT_PUBLIC_KEY: str = ""

@@ -1,6 +1,7 @@
 import { ShieldCheck, Activity, Bell, Search, Sparkles } from "lucide-react";
 
 const TAB_TITLES = {
+  moderation: "Comments & Reviews",
   dashboard: "Platform Overview",
   users: "User & Role Management",
   "user-detail": "User Profile & Quotas",

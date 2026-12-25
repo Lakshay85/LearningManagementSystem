@@ -7,6 +7,7 @@ import {
   createChatSession,
   deleteChatSession,
 } from "../../utils/rag";
+import AnswerText from "./AnswerText";
 import "./ChatInterface.css";
 
 /**
@@ -16,12 +17,14 @@ import "./ChatInterface.css";
  * @param {string} [props.courseName] - Optional course name for display
  * @param {boolean} [props.isOpen] - Whether the chat panel is open
  * @param {Function} [props.onClose] - Callback when chat is closed
+ * @param {Function} [props.onOpenSource] - Opens the lesson an answer refers to
  */
 export default function ChatInterface({
   courseId,
   courseName,
   isOpen = true,
   onClose,
+  onOpenSource,
 }) {
   const [sessions, setSessions] = useState([]);
   const [activeSession, setActiveSession] = useState(null);
@@ -202,6 +205,9 @@ export default function ChatInterface({
             )
           );
         },
+        onSources: (sources) => {
+          setMessages((prev) => prev.map((msg) => (msg.id === assistantId ? { ...msg, sources } : msg)));
+        },
         onError: (err) => {
           console.error("Streaming error:", err);
           setError(err.message || "Failed to get AI response");
@@ -330,7 +336,11 @@ export default function ChatInterface({
             ) : (
               messages.map((msg) => (
                 <div key={msg.id} className={`message message-${msg.role}`}>
-                  <div className="message-content">{msg.content}</div>
+                  {msg.role === "assistant" ? (
+                    <AnswerText text={msg.content} sources={msg.sources} isStreaming={msg.isStreaming} onOpenSource={onOpenSource} />
+                  ) : (
+                    <div className="message-content">{msg.content}</div>
+                  )}
                 </div>
               ))
             )}

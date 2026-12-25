@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 
 from app.clock import local_offset, start_of_month, start_of_today, to_iso
 from app.models.models import (
-    User, Student, Teacher, Admin, Course, CourseEnrollment,
+    CourseContent, User, Student, Teacher, Admin, Course, CourseEnrollment,
     Document, Video, Quiz, QuizQuestion, QuizSubmission,
     LLMUsageLog, AuditLog, SystemSetting
 )
@@ -23,6 +23,7 @@ from app.email import templates
 from app.email.mailer import mailer
 from app.admin.schemas import CreateUserSchema
 from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, default_llm_limits
+from app.rag import lessons as ai_lessons
 from app.rag.service import rag_service
 from app.storage import private_files
 
@@ -561,11 +562,14 @@ class AdminService:
 
         email = user.email
         homework = await stored_paths(db, student_id=user.id)
-        for course_id in (await db.execute(select(Course.id).where(Course.instructorId == user.id))).scalars():
+        courses = (await db.execute(select(Course.id).where(Course.instructorId == user.id))).scalars().all()
+        for course_id in courses:
             homework += await stored_paths(db, course_id=course_id)
         await db.delete(user)
         await db.commit()
         private_files.delete(homework)
+        for course_id in courses:
+            await rag_service.delete_course_material(str(course_id))
 
         await self.log_action(
             db=db,
@@ -843,8 +847,10 @@ class AdminService:
             raise HTTPException(status_code=404, detail="Video not found")
 
         title = video.title
+        lessons = (await db.execute(select(CourseContent.id).where(CourseContent.videoId == vid))).scalars().all()
         await db.delete(video)
         await db.commit()
+        await ai_lessons.forget(lessons)
 
         await self.log_action(
             db=db,

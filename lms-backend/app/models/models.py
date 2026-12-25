@@ -1,7 +1,7 @@
 import uuid
 from sqlalchemy import (
     Column, Integer, String, Boolean, DateTime, ForeignKey, 
-    Numeric, Text, Date, Index, UniqueConstraint, CheckConstraint, func
+    Numeric, Text, Date, Index, UniqueConstraint, CheckConstraint, func, text
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB, ENUM as pgEnum
 from sqlalchemy.orm import relationship as orm_relationship
@@ -565,6 +565,102 @@ class LessonPost(Base):
         Index('ix_lesson_posts_courseId_createdAt', 'courseId', 'createdAt'),
         Index('ix_lesson_posts_parentId', 'parentId'),
     )
+
+
+class BackgroundJob(Base):
+    """Work for the background worker (app/jobs). At most one job per kind and key is waiting or running."""
+    __tablename__ = 'background_jobs'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind = Column(String(40), nullable=False)
+    key = Column(String(80), nullable=False)  # what the job is about, such as a lesson id
+    payload = Column(JSONB, nullable=False, default=dict, server_default='{}')  # also keeps finished steps
+    status = Column(String(10), nullable=False)
+    progress = Column(Integer, nullable=False, default=0, server_default='0')
+    attempts = Column(Integer, nullable=False, default=0, server_default='0')
+    message = Column(Text, nullable=True)  # why it waits or failed, in words for the teacher
+    userId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='SET NULL'), nullable=True)
+    runAt = Column(DateTime, nullable=False)
+    claimedBy = Column(UUID(as_uuid=True), nullable=True)
+    heartbeatAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+    finishedAt = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        CheckConstraint("status IN ('queued', 'running', 'done', 'failed')", name='ck_background_jobs_status'),
+        Index('uq_background_jobs_active', 'kind', 'key', unique=True,
+              postgresql_where=text("status IN ('queued', 'running')")),
+        Index('ix_background_jobs_runAt', 'runAt', postgresql_where=text("status IN ('queued', 'running')")),
+        Index('ix_background_jobs_key', 'key', 'kind', 'createdAt'),
+    )
+
+
+class VideoTranscript(Base):
+    """Filled part by part; complete once completedAt is set."""
+    __tablename__ = 'video_transcripts'
+
+    videoId = Column(UUID(as_uuid=True), ForeignKey('videos.id', ondelete='CASCADE'), primary_key=True)
+    language = Column(String(40), nullable=True)
+    segments = Column(JSONB, nullable=False, default=list, server_default='[]')  # [{start, end, text}]
+    transcribedUntil = Column(Integer, nullable=False, default=0, server_default='0')  # seconds
+    completedAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+
+
+class LessonSummary(Base):
+    """A lesson's summary and flashcards. Students see them once publishedAt is set."""
+    __tablename__ = 'lesson_summaries'
+
+    contentId = Column(UUID(as_uuid=True), ForeignKey('course_contents.id', ondelete='CASCADE'), primary_key=True)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    summary = Column(Text, nullable=False)
+    points = Column(JSONB, nullable=False, default=list, server_default='[]')  # [{text, startSeconds}]
+    publishedAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+
+    cards = orm_relationship("Flashcard", order_by="Flashcard.order", cascade="all, delete-orphan", passive_deletes=True)
+
+    __table_args__ = (Index('ix_lesson_summaries_courseId', 'courseId'),)
+
+
+class Flashcard(Base):
+    __tablename__ = 'flashcards'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    contentId = Column(UUID(as_uuid=True), ForeignKey('lesson_summaries.contentId', ondelete='CASCADE'), nullable=False)
+    front = Column(Text, nullable=False)
+    back = Column(Text, nullable=False)
+    order = Column(Integer, nullable=False)
+
+    __table_args__ = (Index('ix_flashcards_contentId', 'contentId', 'order'),)
+
+
+class FlashcardReview(Base):
+    """When a student should see a card again. A higher box means a longer wait."""
+    __tablename__ = 'flashcard_reviews'
+
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    cardId = Column(UUID(as_uuid=True), ForeignKey('flashcards.id', ondelete='CASCADE'), primary_key=True)
+    box = Column(Integer, nullable=False)
+    reviewedAt = Column(DateTime, nullable=False)
+    dueAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (Index('ix_flashcard_reviews_cardId', 'cardId'),)
+
+
+class PracticeSet(Base):
+    """Practice questions made for one student. They do not count towards the course."""
+    __tablename__ = 'practice_sets'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    questions = Column(JSONB, nullable=False)
+    answers = Column(JSONB, nullable=False, default=dict, server_default='{}')
+    createdAt = Column(DateTime, nullable=False)
+    completedAt = Column(DateTime, nullable=True)
+
+    __table_args__ = (Index('ix_practice_sets_studentId_courseId', 'studentId', 'courseId', 'createdAt'),)
 
 
 class Notification(Base):

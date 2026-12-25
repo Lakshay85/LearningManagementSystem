@@ -135,6 +135,7 @@ export const healthCheck = async () => {
  * @param {Object} [options.filters] - Optional metadata filters
  * @param {Function} options.onStatus - Callback for status updates
  * @param {Function} options.onChunk - Callback for response text chunks
+ * @param {Function} [options.onSources] - Receives the lessons the answer refers to
  * @param {Function} options.onError - Callback for errors
  * @param {Function} options.onDone - Callback when complete
  * @returns {Function} Abort function to cancel the stream
@@ -146,6 +147,7 @@ export const queryRagStream = ({
   filters,
   onStatus,
   onChunk,
+  onSources,
   onError,
   onDone,
 }) => {
@@ -204,6 +206,9 @@ export const queryRagStream = ({
                   break;
                 case "done":
                   onDone?.();
+                  break;
+                case "sources":
+                  onSources?.(data.sources);
                   break;
               }
             } catch {

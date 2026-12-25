@@ -15,7 +15,7 @@ from app.courses.access import (
     ENROLLED_STATUSES, can_open_attachment, is_enrolled, parse_id, require_course_manager
 )
 from app.models.models import Course, CourseSection, CourseContent, CourseEnrollment, Document, User, Video
-from app.models.enums import ContentType, DocumentType, DocumentVisibility, CourseStatus, CourseVisibility, EnrollmentStatus
+from app.models.enums import ContentType, DocumentType, DocumentVisibility, CourseStatus, CourseVisibility, EnrollmentStatus, VideoVisibility
 from app.assignments.files import stored_paths
 from app.storage import private_files
 from app.storage.service import storage_service
@@ -25,8 +25,10 @@ from app.messaging.events import (
     ContentAddedToCourseEvent, StudentEnrolledEvent, DocumentUploadedEvent,
     VideoLinkedToCourseEvent
 )
+from app.jobs import queue
+from app.rag import lessons as ai_lessons
 from app.rag.service import rag_service
-from app.rag.dto import IngestFileDto
+from app.study import transcripts
 from app.payments.pricing import is_paid_course
 from app.payments.service import has_paid_order
 
@@ -488,8 +490,14 @@ class CourseService:
         if str(section.course.instructorId) != instructor_id:
             raise HTTPException(status_code=403, detail="You do not have access to this section")
 
+        removed = (await db.execute(select(CourseContent.id, CourseContent.documentId).where(
+            CourseContent.sectionId == section.id))).all()
         await db.delete(section)
         await db.commit()
+        await ai_lessons.forget(row.id for row in removed)
+        for row in removed:
+            if row.documentId:
+                await rag_service.delete_lms_document(str(row.documentId))
 
     async def add_content(
         self,
@@ -516,6 +524,13 @@ class CourseService:
 
         if str(section.course.instructorId) != instructor_id:
             raise HTTPException(status_code=403, detail="You do not have access to this section")
+
+        if dto.videoId:
+            video = await db.get(Video, parse_id(dto.videoId, "Video"))
+            if not video:
+                raise HTTPException(status_code=404, detail="Video not found")
+            if str(video.uploaderId) != instructor_id and video.visibility == VideoVisibility.PRIVATE:
+                raise HTTPException(status_code=403, detail="This video belongs to another teacher")
 
         # Get max order
         order_stmt = select(func.max(CourseContent.order)).where(CourseContent.sectionId == section.id)
@@ -545,6 +560,11 @@ class CourseService:
         )
 
         db.add(content)
+        await db.flush()
+        if content.videoId:
+            await transcripts.request(db, content.videoId, instructor_id)
+        elif content_type == ContentType.TEXT:
+            await queue.enqueue(db, queue.INDEX_LESSON, content.id, instructor_id)
         await db.commit()
         await db.refresh(content)
 
@@ -684,29 +704,10 @@ class CourseService:
             isRequired=dto.isRequired if dto.isRequired is not None else False
         )
         db.add(content)
+        await db.flush()
+        await queue.enqueue(db, queue.INDEX_LESSON, content.id, instructor_id)  # the AI tutor reads it in the background
         await db.commit()
         await db.refresh(content)
-
-        # Ingest document into RAG system asynchronously in-process
-        try:
-            metadata = {
-                "courseId": str(section.courseId),
-                "lmsDocumentId": str(document.id),
-                "documentType": document_type,
-                "uploaderId": instructor_id
-            }
-            doc_type_str = "pdf" if "pdf" in (file_content_type or "").lower() else "text"
-            await rag_service.ingest_file(
-                IngestFileDto(
-                    fileBuffer=file_buffer,
-                    fileName=file_name,
-                    docType=doc_type_str,
-                    metadata=metadata
-                )
-            )
-            print(f"Document ingested into RAG: {document.id}")
-        except Exception as e:
-            print(f"Failed to ingest document into RAG: {str(e)}")
 
         # Publish document uploaded event for RAG ingestion/sync in other modules
         try:
@@ -832,6 +833,7 @@ class CourseService:
 
         await db.delete(content)
         await db.commit()
+        await ai_lessons.forget([content_uuid])
         if document_id:
             await rag_service.delete_lms_document(document_id)
 

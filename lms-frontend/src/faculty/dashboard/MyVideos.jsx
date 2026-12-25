@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import VideoPlayerModal from "./VideoPlayerModal";
 import facultyApi from "../../utils/facultyApi";
+import { formatTimestamp } from "../../utils/formatTime";
 import CustomSelect from "../../components/common/CustomSelect";
 import ConfirmationModal from "../../components/common/ConfirmationModal";
 
@@ -132,7 +133,7 @@ const VideoCard = ({ video, onEdit, onDelete, onView }) => {
         {/* Duration badge */}
         {video.duration && (
           <div className="absolute bottom-2 right-2 px-2 py-1 bg-black/80 text-white text-xs rounded">
-            {video.duration}
+            {formatTimestamp(video.duration)}
           </div>
         )}
 

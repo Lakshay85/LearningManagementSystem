@@ -22,7 +22,8 @@ from app.certificates import service as certificates
 from app.courses.access import ENROLLED_STATUSES, is_enrolled, parse_id
 from app.models.enums import ContentType, EnrollmentStatus, QuizStatus
 from app.models.models import (
-    Assignment, AssignmentSubmission, Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, LearningActivity,
+    Assignment, AssignmentSubmission, Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, Flashcard,
+    FlashcardReview, LearningActivity, LessonSummary,
     Quiz, QuizSubmission, Video,
 )
 
@@ -208,6 +209,21 @@ async def _due_soon(db: AsyncSession, student_id: UUID) -> List[Dict[str, Any]]:
              "isReturned": status == "returned"} for a, title, status in rows]
 
 
+async def _cards_due(db: AsyncSession, student_id: UUID) -> List[Dict[str, Any]]:
+    """For the dashboard: cards the student has started with that are due again. New ones are not a duty."""
+    rows = await db.execute(
+        select(Course.id, Course.title, func.count().label("due")).select_from(FlashcardReview)
+        .join(Flashcard, Flashcard.id == FlashcardReview.cardId)
+        .join(LessonSummary, LessonSummary.contentId == Flashcard.contentId)
+        .join(Course, Course.id == LessonSummary.courseId)
+        .join(CourseEnrollment, and_(CourseEnrollment.courseId == Course.id, CourseEnrollment.studentId == student_id,
+                                     CourseEnrollment.status.in_(ENROLLED_STATUSES)))
+        .where(FlashcardReview.studentId == student_id, FlashcardReview.dueAt <= utcnow(),
+               LessonSummary.publishedAt.is_not(None))
+        .group_by(Course.id).order_by(func.count().desc()))
+    return [{"courseId": str(r.id), "courseTitle": r.title, "due": r.due} for r in rows]
+
+
 def _streak(days: List[date], today: date) -> int:
     """Days in a row up to today. Not having studied yet today does not break it."""
     studied = set(days)
@@ -278,6 +294,7 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         "activity": [{"date": d.isoformat(), "seconds": int(seconds.get(d, 0))} for d in week],
         "continueLearning": resume,
         "assignments": await _due_soon(db, student_id),
+        "flashcards": await _cards_due(db, student_id),
         "courses": [{
             "courseId": str(e.courseId), "title": e.course.title,
             "instructor": f"{e.course.instructor.firstName} {e.course.instructor.lastName}",

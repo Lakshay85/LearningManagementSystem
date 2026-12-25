@@ -10,6 +10,7 @@ from app.clock import start_of_month, utcnow
 from app.models.models import Video, CourseContent, CourseEnrollment, User
 from app.models.enums import VideoStatus, VideoVisibility, VideoCategory, EnrollmentStatus
 from app.courses.access import can_open_attachment
+from app.rag import lessons as ai_lessons
 from app.storage.service import storage_service
 from app.messaging.service import messaging_service
 from app.messaging.events import VideoUploadedEvent
@@ -334,8 +335,10 @@ class VideoService:
         except Exception as e:
             print(f"Failed to delete video files: {str(e)}")
 
+        lessons = (await db.execute(select(CourseContent.id).where(CourseContent.videoId == video.id))).scalars().all()
         await db.delete(video)
         await db.commit()
+        await ai_lessons.forget(lessons)
 
     async def increment_view_count(self, db: AsyncSession, id: str):
         try:

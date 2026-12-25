@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 from openai import AsyncOpenAI
-from groq import AsyncGroq
+from groq import AsyncGroq, RateLimitError
 import google.generativeai as genai
 
 from app.clock import start_of_month, start_of_today
@@ -97,14 +97,10 @@ class GroqLLMProvider:
     async def generate_stream(self, prompt: str, options: dict = None) -> AsyncGenerator[StreamChunk, None]:
         opts = options or {}
         try:
-            stream = await self.client.chat.completions.create(
-                model=opts.get("model") or self.model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=opts.get("temperature", self.temperature),
-                max_tokens=opts.get("maxTokens", self.max_tokens),
-                stream=True
-            )
+            stream = await self._open_stream(prompt, opts)
             async for chunk in stream:
+                if not chunk.choices:
+                    continue
                 delta = chunk.choices[0].delta.content or ""
                 done = chunk.choices[0].finish_reason is not None
                 yield StreamChunk(content=delta, done=done)
@@ -121,6 +117,24 @@ class GroqLLMProvider:
 
     def estimate_tokens(self, text: str) -> int:
         return -(-len(text) // 4)
+
+
+    async def _open_stream(self, prompt: str, opts: dict):
+        """Every model has a limit of its own, so another one can answer while the first is busy."""
+        models = list(dict.fromkeys([opts.get("model") or self.model, "openai/gpt-oss-120b", "openai/gpt-oss-20b"]))
+        for model in models:
+            try:
+                return await self.client.chat.completions.create(
+                    model=model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=opts.get("temperature", self.temperature),
+                    max_tokens=opts.get("maxTokens", self.max_tokens),
+                    stream=True
+                )
+            except RateLimitError:
+                if model == models[-1]:
+                    raise
+                print(f"Groq model {model} is busy, trying the next one")
 
 
 class OpenAILLMProvider:

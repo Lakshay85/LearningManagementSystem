@@ -18,6 +18,7 @@ import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 import { applyThemeFonts } from "./settings/themeUtils";
 import AssignmentManager from "./assignments/AssignmentManager";
 import QuestionInbox from "./QuestionInbox";
+import AiLessons from "./ai/AiLessons";
 import QuizManager from "./quiz/QuizManager";
 import QuizBuilder from "./quiz/QuizBuilder";
 import QuizSubmissions from "./quiz/QuizSubmissions";
@@ -71,6 +72,8 @@ function FacultyDashboard() {
         );
       case "assignments":
         return <AssignmentManager />;
+      case "ai-study":
+        return <AiLessons />;
       case "questions":
         return <QuestionInbox />;
       case "quiz-builder":

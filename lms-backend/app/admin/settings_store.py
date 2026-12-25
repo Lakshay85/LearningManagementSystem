@@ -12,6 +12,8 @@ DEFAULT_SYSTEM_SETTINGS = {
     "requireFacultyApproval": {"value": True, "description": "New faculty accounts wait for admin approval"},
     "enableQuizAI": {"value": True, "description": "Enable AI-powered quiz question generation"},
     "enableStudentRAG": {"value": True, "description": "Enable student AI chat with course materials"},
+    "enableTranscripts": {"value": True, "description": "Send the sound of course videos to Groq to create transcripts"},
+    "enableStudyAI": {"value": True, "description": "Create summaries, flashcards and practice questions with AI"},
     "defaultDailyLLMLimit": {"value": 50, "description": "Default daily LLM calls quota for new users (0=unlimited)"},
     "defaultMonthlyLLMLimit": {"value": 500, "description": "Default monthly LLM calls quota for new users (0=unlimited)"}
 }

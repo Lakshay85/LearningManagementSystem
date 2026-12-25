@@ -21,6 +21,7 @@ import {
   ClipboardCheck,
   MessageCircleQuestion,
   NotebookPen,
+  Sparkles,
 } from "lucide-react";
 import { Tooltip } from "react-tooltip";
 
@@ -58,6 +59,7 @@ const FacultySidebar = ({ activeTab, setActiveTab }) => {
     { icon: ClipboardCheck, label: "Quizzes", id: "quizzes" },
     { icon: NotebookPen, label: "Assignments", id: "assignments" },
     { icon: MessageCircleQuestion, label: "Questions", id: "questions" },
+    { icon: Sparkles, label: "AI Study Tools", id: "ai-study" },
     { icon: Users, label: "Students", id: "students" },
     { icon: BarChart3, label: "Analytics", id: "analytics" },
   ];

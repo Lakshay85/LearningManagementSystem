@@ -329,6 +329,27 @@ DELETE /posts/:postId
 GET    /faculty/questions?unanswered=true&page=1    questions in all courses of the teacher
 ```
 
+### AI Study Tools
+```
+GET  /courses/:courseId/ai-lessons                    (Faculty) what the AI has read and written, and running work
+POST /courses/content/:contentId/read                 (Faculty) {"again": false}   transcript, or reading a document
+POST /courses/content/:contentId/study-material       (Faculty) writes a draft in the background
+PUT  /courses/content/:contentId/study-material       (Faculty) {"summary": "...", "points": [...], "cards": [...]}
+PUT  /courses/content/:contentId/study-material/published  (Faculty) {"published": true}
+GET  /courses/content/:contentId/study-material       null until it is published; teachers also get drafts
+GET  /courses/content/:contentId/transcript           null until it is complete
+GET  /courses/:courseId/flashcards                    (Student) cards and due cards per lesson
+GET  /courses/:courseId/flashcards/session?contentId= (Student) the cards to study now, 20 at most
+PUT  /flashcards/:cardId/review                       (Student) {"knew": true}
+GET  /courses/:courseId/practice                      (Student) missed questions, and a round that is not finished
+POST /courses/:courseId/practice                      (Student) {"focus": "missed"} or {"focus": "course"}
+PUT  /practice/:setId/answers                         (Student) {"answers": {"questionId": "option"}}
+```
+A running job is `queued`, `waiting` (until `resumesAt`), `running` or `failed`, with `progress` and a `message`.
+
+`POST /v1/rag/query/stream` sends a last event `{"type": "sources", "sources": [...]}` before `done`. The numbers in the
+answer, such as `[2]`, are the `n` of a source, which has the lesson (`contentId`) and, for videos, `startSeconds`.
+
 ### Moderation (Admin)
 ```
 GET    /admin/moderation/posts?search=&page=1

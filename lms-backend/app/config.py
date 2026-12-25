@@ -95,6 +95,13 @@ class Settings(BaseSettings):
     MAX_QUERY_LENGTH: int = 5000
     CONVERSATION_HISTORY_SIZE: int = 10
 
+    # ==================== Background worker, transcripts and study tools ====================
+    RUN_WORKER: bool = True  # False when `python -m app.worker` runs as its own process
+    WORKER_POLL_SECONDS: int = 15
+    WORK_PATH: str = "work"  # audio of the video being transcribed; safe to delete while the app is stopped
+    TRANSCRIPTION_MODEL: str = "whisper-large-v3"
+    STUDY_MODEL: str = "openai/gpt-oss-120b"
+
     # Logging
     LOG_LEVEL: str = "info"
     JSON_LOGS: bool = False

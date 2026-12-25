@@ -112,7 +112,7 @@ def _attempt_payload(quiz: Quiz, attempt: QuizAttempt) -> Dict[str, Any]:
     }
 
 
-async def _state(db: AsyncSession, quiz: Quiz, student_id: UUID) -> Dict[str, Any]:
+async def state_of(db: AsyncSession, quiz: Quiz, student_id: UUID) -> Dict[str, Any]:
     submissions = (await db.execute(
         select(QuizSubmission).where(QuizSubmission.quizId == quiz.id, QuizSubmission.studentId == student_id)
         .order_by(QuizSubmission.attemptNumber))).scalars().all()
@@ -127,7 +127,8 @@ async def _state(db: AsyncSession, quiz: Quiz, student_id: UUID) -> Dict[str, An
     can_start = (quiz.status == QuizStatus.PUBLISHED.value and open_attempt is None and not passed
                  and (left is None or left > 0))
     return {"submissions": submissions, "open": open_attempt, "best": best, "used": used, "left": left,
-            "passed": passed, "can_start": can_start}
+            "passed": passed, "can_start": can_start,
+            "reveal": best is not None and open_attempt is None and not can_start}
 
 
 def _summary(quiz: Quiz, state: Dict[str, Any]) -> Dict[str, Any]:
@@ -155,8 +156,7 @@ async def overview(db: AsyncSession, quiz_id: str, user_id: str) -> Dict[str, An
     student_id = parse_id(user_id, "User")
     quiz = await _quiz_for_student(db, quiz_id, student_id)
     await close_expired(db, quiz, student_id)
-    state = await _state(db, quiz, student_id)
-    reveal = state["best"] is not None and state["open"] is None and not state["can_start"]
+    state = await state_of(db, quiz, student_id)
     return {
         **_summary(quiz, state),
         "attempt": _attempt_payload(quiz, state["open"]) if state["open"] else None,
@@ -165,7 +165,7 @@ async def overview(db: AsyncSession, quiz_id: str, user_id: str) -> Dict[str, An
             "totalQuestions": s.totalQuestions, "passed": s.score >= pass_mark(quiz),
             "submittedAt": to_iso(s.submittedAt),
         } for s in state["submissions"]],
-        "review": state["best"].answers if reveal else None,
+        "review": state["best"].answers if state["reveal"] else None,
     }
 
 
@@ -177,7 +177,7 @@ async def course_quizzes(db: AsyncSession, course_id: str, user_id: str) -> List
     result = []
     for quiz in quizzes:
         await close_expired(db, quiz, student_id)
-        result.append(_summary(quiz, await _state(db, quiz, student_id)))
+        result.append(_summary(quiz, await state_of(db, quiz, student_id)))
     return result
 
 
@@ -186,7 +186,7 @@ async def start(db: AsyncSession, quiz_id: str, user_id: str) -> Dict[str, Any]:
     student_id = parse_id(user_id, "User")
     quiz = await _quiz_for_student(db, quiz_id, student_id)
     await close_expired(db, quiz, student_id)
-    state = await _state(db, quiz, student_id)
+    state = await state_of(db, quiz, student_id)
     if state["open"]:
         return _attempt_payload(quiz, state["open"])
     if not state["can_start"]:
@@ -212,7 +212,7 @@ async def start(db: AsyncSession, quiz_id: str, user_id: str) -> Dict[str, Any]:
     except IntegrityError:  # started in two tabs at once: both get the same attempt
         await db.rollback()
         quiz = await _load_quiz(db, quiz_id)
-        attempt = (await _state(db, quiz, student_id))["open"]
+        attempt = (await state_of(db, quiz, student_id))["open"]
         if not attempt:
             raise HTTPException(status_code=409, detail="This attempt has already ended")
     return _attempt_payload(quiz, attempt)

@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Captions,
+  GraduationCap,
   Star,
   Video,
   FileText,
@@ -36,6 +38,11 @@ import CourseAssignments from "../components/assignments/CourseAssignments";
 import CourseReviews from "../components/reviews/CourseReviews";
 import LessonQuestions from "../../components/discussion/LessonQuestions";
 import Modal from "../../components/common/Modal";
+import CourseStudy from "../components/study/CourseStudy";
+import LessonSummary from "../components/study/LessonSummary";
+import Transcript from "../components/study/Transcript";
+import studyApi from "../../utils/studyApi";
+import { formatTimestamp } from "../../utils/formatTime";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   switch (type) {
@@ -52,7 +59,14 @@ const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   }
 };
 
-const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
+/** The transcript as captions that the browser can show over the video */
+const captionsUrl = (segments) => {
+  const time = (seconds) => new Date(seconds * 1000).toISOString().slice(11, 23);
+  const cues = segments.map(({ start, end, text }) => `${time(start)} --> ${time(end)}\n${text.replaceAll("-->", "->")}`);
+  return URL.createObjectURL(new Blob([`WEBVTT\n\n${cues.join("\n\n")}\n`], { type: "text/vtt" }));
+};
+
+const VideoPlayer = ({ video, content, startAt, seek, segments, playbackRef, onPause }) => {
   const videoRef = useRef(null);
   const retriedRef = useRef(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -62,6 +76,24 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [showCaptions, setShowCaptions] = useState(false);
+  const captions = useMemo(() => (segments ? captionsUrl(segments) : null), [segments]);
+
+  useEffect(() => () => captions && URL.revokeObjectURL(captions), [captions]);
+
+  useEffect(() => {
+    const track = videoRef.current?.textTracks[0];
+    if (track) track.mode = showCaptions ? "showing" : "hidden";
+  }, [showCaptions, captions]);
+
+  // A link into this video was clicked. Before the video has loaded, handleLoadedMetadata takes care of it
+  useEffect(() => {
+    const player = videoRef.current;
+    if (seek && player?.readyState > 0) {
+      player.currentTime = seek.seconds;
+      player.play().catch(() => {});
+    }
+  }, [seek]);
 
   // Handle missing video data
   if (!video || !video.id) {
@@ -114,7 +146,10 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
     if (!player) return;
     // Pick up after a reload, or from the last visit unless the video was almost finished
     const from = playbackRef.current.position ?? startAt ?? 0;
-    if (from > 0 && from < player.duration * 0.9) {
+    if (playbackRef.current.position === null && seek) {
+      player.currentTime = seek.seconds;
+      player.play().catch(() => {}); // not allowed without a click; then the student presses play
+    } else if (from > 0 && from < player.duration * 0.9) {
       player.currentTime = from;
     }
     playbackRef.current.duration = player.duration;
@@ -171,12 +206,6 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
     }
   };
 
-  const formatTime = (time) => {
-    const minutes = Math.floor(time / 60);
-    const seconds = Math.floor(time % 60);
-    return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-  };
-
   return (
     <div className="h-full flex flex-col bg-black">
       {/* Video Container */}
@@ -218,7 +247,9 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
           onPause={() => handlePlayingChange(false)}
           onError={handleVideoError}
           onLoadStart={() => setLoading(true)}
-        />
+        >
+          {captions && <track kind="captions" label="Captions" src={captions} />}
+        </video>
       </div>
 
       {/* Video Controls */}
@@ -226,7 +257,7 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
         {/* Progress Bar */}
         <div className="flex items-center gap-3">
           <span className="text-white text-sm w-14">
-            {formatTime(currentTime)}
+            {formatTimestamp(currentTime)}
           </span>
           <input
             type="range"
@@ -237,12 +268,12 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
             className="flex-1 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
           />
           <span className="text-white text-sm w-14">
-            {formatTime(duration)}
+            {formatTimestamp(duration)}
           </span>
         </div>
 
         {/* Control Buttons */}
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <button
               onClick={() => skip(-10)}
@@ -297,6 +328,17 @@ const VideoPlayer = ({ video, content, startAt, playbackRef, onPause }) => {
                 className="w-20 h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-indigo-500"
               />
             </div>
+
+            {captions && (
+              <button
+                onClick={() => setShowCaptions(!showCaptions)}
+                aria-pressed={showCaptions}
+                aria-label="Captions"
+                className={`p-2 rounded-lg transition-colors ${showCaptions ? "bg-white text-gray-900" : "text-white hover:bg-white/10"}`}
+              >
+                <Captions className="w-5 h-5" />
+              </button>
+            )}
 
             {/* Fullscreen */}
             <button
@@ -439,7 +481,7 @@ const LessonFooter = ({ content, done, next, onComplete, onNext, remaining }) =>
   };
 
   return (
-    <div className="flex items-center justify-between gap-4 px-4 py-3 border-t border-gray-200 bg-white flex-shrink-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 border-t border-gray-200 bg-white flex-shrink-0">
       <div className="flex items-center gap-3 min-w-0 text-sm" aria-live="polite">
         {done ? (
           <span className="flex items-center gap-2 font-medium text-emerald-700">
@@ -473,7 +515,7 @@ const LessonFooter = ({ content, done, next, onComplete, onNext, remaining }) =>
   );
 };
 
-const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignmentId, onBack, onProgressChange }) => {
+const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignmentId, initialView, onBack, onProgressChange }) => {
   const courseId = initialCourse.courseId || initialCourse.id;
   const [progress, setProgress] = useState(null);
   const [courseData, setCourseData] = useState(null);
@@ -481,8 +523,11 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
   const [error, setError] = useState(null);
   const [selectedContent, setSelectedContent] = useState(null);
   const [showChat, setShowChat] = useState(false);
-  const [courseView, setCourseView] = useState("lessons"); // or "quizzes", "assignments"
-  const [sideTab, setSideTab] = useState("lessons"); // or "questions"
+  const [courseView, setCourseView] = useState("lessons"); // or "quizzes", "assignments", "study"
+  const [sideTab, setSideTab] = useState("lessons"); // or "questions", "transcript", "summary"
+  const [seek, setSeek] = useState(null); // { contentId, seconds }, a new object for every click
+  const [aids, setAids] = useState({}); // transcript and study material by lesson id
+  const [cardsToOpen, setCardsToOpen] = useState(null);
   const [showReviews, setShowReviews] = useState(false);
 
   const handleProgress = useCallback(
@@ -511,7 +556,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
         setError(null);
         // Reset selected content when course changes
         setSelectedContent(null);
-        setCourseView(initialAssignmentId ? "assignments" : "lessons");
+        setCourseView(initialAssignmentId ? "assignments" : initialView || "lessons");
         setProgress(null);
         const [data] = await Promise.all([studentApi.getEnrolledCourseContent(courseId), refreshProgress()]);
         setCourseData(data);
@@ -527,11 +572,35 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
     };
 
     fetchCourseContent();
-  }, [courseId, initialContentId, initialAssignmentId, refreshProgress]);
+  }, [courseId, initialContentId, initialAssignmentId, initialView, refreshProgress]);
+
+  const openLessonId = selectedContent?.contentType === "quiz" ? null : selectedContent?.id;
+  const hasVideo = selectedContent?.contentType === "video";
+  useEffect(() => {
+    if (!openLessonId) return;
+    // Extras: without them the lesson works as before
+    Promise.allSettled([hasVideo ? studyApi.transcript(openLessonId) : null, studyApi.material(openLessonId)]).then(
+      ([transcript, material]) =>
+        setAids((current) => ({ ...current, [openLessonId]: { transcript: transcript.value, material: material.value } }))
+    );
+  }, [openLessonId, hasVideo]);
 
   const handleSelectContent = (content) => {
     setSelectedContent(content);
     setCourseView("lessons");
+    setSeek(null);
+  };
+
+  /** Open a lesson a transcript, practice question or tutor answer points to, at the right moment */
+  const openSource = ({ contentId, startSeconds }) => {
+    const lesson = lessons.find((item) => item.id === contentId);
+    if (!lesson) return;
+    if (selectedContent?.id !== contentId) handleSelectContent(lesson);
+    if (startSeconds != null) setSeek({ contentId, seconds: startSeconds });
+  };
+  const openCards = (contentId) => {
+    setCardsToOpen(contentId);
+    openView("study");
   };
 
   const lessons = courseData?.sections?.flatMap((section) => section.contents) || [];
@@ -557,6 +626,17 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
     : progress.quizzesLeft > 0
       ? { text: "All lessons are done. The quiz is still open.", label: "Take the course quiz", open: () => openView("quizzes") }
       : { text: "All lessons are done. There is work you have not handed in.", label: "Open assignments", open: () => openView("assignments") };
+
+  const { transcript, material } = aids[selectedContent?.id] || {};
+  const sideTabs = [
+    ["lessons", "Lessons"],
+    ["questions", "Questions"],
+    ...(transcript ? [["transcript", "Transcript"]] : []),
+    ...(material ? [["summary", "Summary"]] : []),
+  ];
+  // The next lesson may not have the tab that is open
+  const openTab = selectedContent && sideTabs.some(([id]) => id === sideTab) ? sideTab : "lessons";
+  const seekHere = (seconds) => setSeek({ contentId: selectedContent.id, seconds });
 
   const renderContentViewer = () => {
     if (!selectedContent) {
@@ -610,6 +690,8 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
             video={selectedContent.video}
             content={selectedContent}
             startAt={progress?.lessons[selectedContent.id]?.positionSeconds}
+            seek={seek?.contentId === selectedContent.id ? seek : null}
+            segments={transcript?.segments}
             playbackRef={playbackRef}
             onPause={() => report().catch(() => {})}
           />
@@ -676,14 +758,14 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
   return (
     <div className="h-full flex flex-col">
       {/* Header */}
-      <div className="flex items-center gap-4 p-4 border-b border-gray-200 bg-white flex-shrink-0">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 border-b border-gray-200 bg-white flex-shrink-0">
         <button
           onClick={onBack}
           className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
         >
           <ArrowLeft className="w-5 h-5 text-gray-600" />
         </button>
-        <div className="flex-1 min-w-0">
+        <div className="flex-1 min-w-60">
           <h2 className="font-bold text-gray-900 truncate">
             {courseData?.title}
           </h2>
@@ -702,7 +784,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
                   style={{ width: `${progress.progress}%` }}
                 />
               </div>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-gray-500 whitespace-nowrap">
                 {progress.completedItems} of {progress.totalItems} done
               </span>
             </div>
@@ -728,10 +810,14 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
           {[
             { view: "quizzes", label: "Quizzes", icon: ClipboardCheck },
             { view: "assignments", label: "Assignments", icon: NotebookPen },
+            { view: "study", label: "Study", icon: GraduationCap },
           ].map((tab) => (
             <button
               key={tab.view}
-              onClick={() => openView(courseView === tab.view ? "lessons" : tab.view)}
+              onClick={() => {
+                setCardsToOpen(null);
+                openView(courseView === tab.view ? "lessons" : tab.view);
+              }}
               aria-pressed={courseView === tab.view}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                 courseView === tab.view ? "bg-amber-600 text-white" : "text-amber-800 bg-amber-50 hover:bg-amber-100"
@@ -761,6 +847,10 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
             <div className="h-full overflow-y-auto p-6 bg-gray-50">
               <CourseAssignments key={courseId} courseId={courseId} initialAssignmentId={initialAssignmentId} onChanged={refreshProgress} />
             </div>
+          ) : courseView === "study" ? (
+            <div className="h-full overflow-y-auto p-6 bg-gray-50">
+              <CourseStudy key={`${courseId}-${cardsToOpen}`} courseId={courseId} initialCards={cardsToOpen} onOpenSource={openSource} />
+            </div>
           ) : courseView === "quizzes" ? (
             <div className="h-full overflow-y-auto p-4 bg-gray-50">
               <CourseQuizList
@@ -788,17 +878,18 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
         </div>
 
         {/* Course Sidebar */}
-        <div className="w-80 bg-white overflow-y-auto flex-shrink-0">
+        {/* Next to the chat there is only room for it on a wide screen */}
+        <div className={`w-80 bg-white flex-shrink-0 flex-col ${showChat ? "hidden 2xl:flex" : "flex"}`}>
           {selectedContent && (
-            <div role="tablist" className="flex border-b border-gray-200">
-              {[["lessons", "Lessons"], ["questions", "Questions"]].map(([id, label]) => (
+            <div role="tablist" className="flex border-b border-gray-200 flex-shrink-0">
+              {sideTabs.map(([id, label]) => (
                 <button
                   key={id}
                   role="tab"
-                  aria-selected={sideTab === id}
+                  aria-selected={openTab === id}
                   onClick={() => setSideTab(id)}
-                  className={`flex-1 py-3 text-sm font-semibold border-b-2 ${
-                    sideTab === id ? "border-indigo-600 text-indigo-700" : "border-transparent text-gray-500 hover:text-gray-800"
+                  className={`flex-1 py-3 font-semibold border-b-2 ${sideTabs.length > 3 ? "text-xs" : "text-sm"} ${
+                    openTab === id ? "border-indigo-600 text-indigo-700" : "border-transparent text-gray-500 hover:text-gray-800"
                   }`}
                 >
                   {label}
@@ -806,8 +897,14 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
               ))}
             </div>
           )}
-          {selectedContent && sideTab === "questions" ? (
+          {/* Every tab starts at its top, but the lesson list keeps its place */}
+          <div key={openTab === "lessons" ? openTab : `${selectedContent.id}-${openTab}`} className="flex-1 overflow-y-auto">
+          {openTab === "questions" ? (
             <LessonQuestions key={selectedContent.id} contentId={selectedContent.id} />
+          ) : openTab === "transcript" ? (
+            <Transcript key={selectedContent.id} segments={transcript.segments} playbackRef={playbackRef} onSeek={seekHere} />
+          ) : openTab === "summary" ? (
+            <LessonSummary material={material} onSeek={seekHere} onStudyCards={() => openCards(selectedContent.id)} />
           ) : (
           <>
           <div className="p-4 border-b border-gray-200">
@@ -830,6 +927,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
           </div>
           </>
           )}
+          </div>
         </div>
 
         {/* AI Chat Panel */}
@@ -840,6 +938,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
               courseName={courseData?.title}
               isOpen={showChat}
               onClose={() => setShowChat(false)}
+              onOpenSource={openSource}
             />
           </div>
         )}

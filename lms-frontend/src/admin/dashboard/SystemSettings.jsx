@@ -66,6 +66,8 @@ const SystemSettings = () => {
   const requireFacultyApproval = settings.requireFacultyApproval?.value ?? true;
   const enableQuizAI = settings.enableQuizAI?.value ?? true;
   const enableStudentRAG = settings.enableStudentRAG?.value ?? true;
+  const enableTranscripts = settings.enableTranscripts?.value ?? true;
+  const enableStudyAI = settings.enableStudyAI?.value ?? true;
   const defaultDailyLimit = settings.defaultDailyLLMLimit?.value ?? 50;
   const defaultMonthlyLimit = settings.defaultMonthlyLLMLimit?.value ?? 500;
 
@@ -216,6 +218,54 @@ const SystemSettings = () => {
               <span
                 className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
                   enableStudentRAG ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between py-3 border-t border-slate-100 max-w-2xl">
+            <div>
+              <div className="font-semibold text-slate-800">Video Transcripts</div>
+              <div className="text-[11px] text-slate-500">
+                Send the sound of course videos to Groq to create transcripts and captions, and let the AI tutor answer from them.
+              </div>
+            </div>
+            <button
+              role="switch"
+              aria-checked={enableTranscripts}
+              aria-label="Video Transcripts"
+              onClick={() => handleUpdate("enableTranscripts", !enableTranscripts)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                enableTranscripts ? "bg-indigo-600" : "bg-slate-200"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  enableTranscripts ? "translate-x-6" : "translate-x-1"
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between py-3 border-t border-slate-100 max-w-2xl">
+            <div>
+              <div className="font-semibold text-slate-800">AI Study Material and Practice</div>
+              <div className="text-[11px] text-slate-500">
+                Let teachers create summaries and flashcards with AI, and students practise with AI questions.
+              </div>
+            </div>
+            <button
+              role="switch"
+              aria-checked={enableStudyAI}
+              aria-label="AI Study Material and Practice"
+              onClick={() => handleUpdate("enableStudyAI", !enableStudyAI)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                enableStudyAI ? "bg-indigo-600" : "bg-slate-200"
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  enableStudyAI ? "translate-x-6" : "translate-x-1"
                 }`}
               />
             </button>

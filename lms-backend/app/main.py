@@ -37,6 +37,8 @@ from app.reviews.router import router as reviews_router
 from app.assignments.router import router as assignments_router
 from app.discussions.router import router as discussions_router
 from app.admin.moderation import router as moderation_router
+from app.jobs.handlers import start_worker, worker
+from app.study.router import router as study_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -65,11 +67,14 @@ async def lifespan(app: FastAPI):
 
     # Initialize in-process event messaging
     await messaging_service.connect()
-    
+    if settings.RUN_WORKER:
+        await start_worker()
+
     yield
     
     # Shutdown tasks
     print("🛑 Shutting down LMS Backend...")
+    await worker.stop()
     await new_lessons.flush()
     await mailer.finish()
     await rag_service.close()
@@ -114,6 +119,7 @@ app.include_router(reviews_router)
 app.include_router(assignments_router)
 app.include_router(discussions_router)
 app.include_router(moderation_router)
+app.include_router(study_router)
 
 @app.get("/")
 def read_root():

@@ -23,6 +23,11 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False
 )
 
+# The background worker asks for work all day; with the engine above, every question would fill the log
+worker_engine = create_async_engine(DATABASE_URL, pool_size=3, pool_pre_ping=True,
+                                    connect_args={"server_settings": {"timezone": "UTC"}})
+WorkerSession = async_sessionmaker(bind=worker_engine, expire_on_commit=False)
+
 Base = declarative_base()
 
 async def get_db():

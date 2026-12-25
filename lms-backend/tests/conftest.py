@@ -81,7 +81,7 @@ _service.IngestDocumentDto = _service.IngestFileDto = _Dto
 sys.modules["app.rag.service"], sys.modules["app.rag.streaming_service"] = _service, _streaming
 
 import app.models  # noqa: E402,F401  (registers users/courses so the payment FKs resolve)
-from app.database import Base, engine as app_engine, get_db  # noqa: E402
+from app.database import Base, engine as app_engine, get_db, worker_engine  # noqa: E402
 from app.database_init import run_migrations  # noqa: E402
 from app.auth.rate_limit import limiter  # noqa: E402
 from app.auth.service import AuthService  # noqa: E402
@@ -168,6 +168,7 @@ async def pg_session(pg_uri):
         await asyncio.wait(background, timeout=5)
     await engine.dispose()
     await app_engine.dispose()
+    await worker_engine.dispose()
 
 
 PASSWORD = "correct-horse"
@@ -229,6 +230,7 @@ async def world(pg_session, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     (tmp_path / "uploads").mkdir()
     monkeypatch.setattr(settings, "PRIVATE_FILES_PATH", str(tmp_path / "private"))
+    monkeypatch.setattr(settings, "WORK_PATH", str(tmp_path / "work"))
     (tmp_path / "uploads" / "n.pdf").write_bytes(b"pdf")
     (tmp_path / "uploads" / "v.mp4").write_bytes(b"0123456789")
     transport = httpx.ASGITransport(app=app)

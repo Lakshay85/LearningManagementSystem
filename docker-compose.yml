@@ -41,6 +41,7 @@ services:
       DATABASE_NAME: lms
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-}  # set both in a .env file next to this one
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}  # AI tutor, transcripts and study tools; also from that .env file
     ports:
       - '3000:3000'
     volumes:

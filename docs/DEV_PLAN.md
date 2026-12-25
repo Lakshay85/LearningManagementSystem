@@ -10,7 +10,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | 3 | Certificates, reviews, previews, quiz upgrades | Done |
 | 4 | Accounts and email | Done |
 | 5 | Assignments and discussions | Done |
-| 6 | AI for videos and study tools | Planned |
+| 6 | AI for videos and study tools | Done |
 | 7 | Parent portal, live classes, calendar | Planned |
 | 8 | Coupons and faculty earnings | Planned |
 
@@ -96,9 +96,18 @@ An assignment that closed before a student joined does not count for them. A stu
 enrolled can finish the course only after the teacher moves the date or accepts late work.
 
 ## Phase 6: AI for videos and study tools
-- Background worker, so uploads stop waiting for AI processing
-- Video transcripts; the AI tutor answers from lectures and links to the timestamp
-- Flashcards, lesson summaries, practice questions on weak topics
+- [x] Background worker with its queue in PostgreSQL: uploads no longer wait for the AI, and a restart loses nothing
+- [x] Video transcripts through Groq, made part by part; at Groq's limit they pause and go on by themselves
+- [x] Transcript next to the video with search, captions, and a click to jump to any sentence
+- [x] The AI tutor also knows videos and text lessons, and links its answers to the lesson and the moment
+- [x] Summaries and flashcards written by AI, checked and published by the teacher
+- [x] Flashcards come back after growing pauses; the dashboard shows what is due
+- [x] Practice questions about what a student got wrong; the AI solves each one again before it is shown
+- [x] A page for teachers with the state of every lesson, and admin switches for transcripts and study tools
+
+Practice uses only quizzes that a student cannot take again, so that it never gives away answers.
+Transcripts of languages other than English work, but the search model of the tutor (`EMBEDDING_MODEL`) is made for
+English and finds less in them.
 
 ## Phase 7: parent portal, live classes, calendar
 - Parent accounts linked to students, with a read-only progress view
@@ -111,5 +120,4 @@ enrolled can finish the course only after the teacher moves the date or accepts 
 ## Decisions needed later
 - Email: an SMTP account, before real users can reset their password (see `lms-backend/.env.example`)
 - Google sign-in, if wanted: a client ID from the Google Cloud console
-- Phase 6: transcription service (Groq's speech-to-text could reuse the existing key)
 - Phase 8: platform commission rate and payout process

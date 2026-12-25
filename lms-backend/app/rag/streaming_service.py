@@ -9,6 +9,7 @@ from app.config import settings
 from app.database import AsyncSessionLocal
 from app.rag.db_service import rag_db_service
 from app.chat.service import chat_memory_service
+from app.rag import sources as answer_sources
 from app.rag.ingestion.embedder import Embedder
 from app.rag.structure.smart_retriever import SmartRetriever
 from app.llm.providers import LLMProviderManager, UsageTracker, TokenUsage
@@ -179,10 +180,7 @@ class RagStreamingService:
                 return
 
             # Step 4: Build Context
-            context_parts = []
-            for idx, chunk in enumerate(retrieval_res.chunks):
-                context_parts.append(f"Source {idx + 1} [{chunk.docName}]:\n{chunk.content.strip()}")
-            context = "\n\n---\n\n".join(context_parts)
+            context, sources = await answer_sources.number(retrieval_res.chunks)
 
             if len(context) < self.min_context_length:
                 short_ctx = "I don't have enough information to answer this question. Please consult your teacher."
@@ -197,7 +195,7 @@ class RagStreamingService:
 
             # Step 5: Stream LLM Response
             yield format_sse("status", {"message": "Generating response..."})
-            prompt = self.build_prompt(query, context)
+            prompt = answer_sources.build_prompt(query, context)
             print("📝 Starting streaming generation...")
 
             async for chunk in self.llm_manager.generate_stream(prompt):
@@ -206,7 +204,9 @@ class RagStreamingService:
                     full_response += chunk.content
 
             print("✅ Streaming complete")
-            await self.persist_assistant_message(session_id, full_response)
+            sources = answer_sources.cited(full_response, sources)
+            yield format_sse("sources", {"sources": sources})
+            await self.persist_assistant_message(session_id, full_response, sources)
 
             if user_id:
                 try:
@@ -235,7 +235,7 @@ class RagStreamingService:
                     pass
             yield format_sse("error", {"message": str(e) or "An error occurred"})
 
-    async def persist_assistant_message(self, session_id: Optional[str], content: str):
+    async def persist_assistant_message(self, session_id: Optional[str], content: str, sources: Optional[list] = None):
         if not session_id or not content:
             return
 
@@ -243,7 +243,8 @@ class RagStreamingService:
             await self.chat_memory.add_message(
                 session_id=session_id,
                 role="assistant",
-                content=content
+                content=content,
+                sources=sources
             )
             print(f"💾 Assistant message saved to session: {session_id}")
             
@@ -314,24 +315,6 @@ Refined query:"""
 
         response = await self.llm_manager.generate(prompt)
         return response.content.strip()
-
-    def build_prompt(self, query: str, context: str) -> str:
-        return f"""You are an intelligent teaching assistant for a Learning Management System.
-Help students understand concepts using the provided course materials.
-
-INSTRUCTIONS:
-- Use the context as your PRIMARY source.
-- Explain concepts in your own words.
-- Keep the tone friendly and educational.
-- If the context doesn't have relevant info, say so politely.
-- Do NOT invent facts.
-
-CONTEXT FROM COURSE MATERIALS:
-{context}
-
-STUDENT'S QUESTION: {query}
-
-YOUR ANSWER:"""
 
     def extract_document_filters(self, filters: dict) -> Optional[dict]:
         if not filters:

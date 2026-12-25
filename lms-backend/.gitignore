@@ -65,3 +65,6 @@ uploads/
 
 # Homework files
 /private_files
+
+# Working files of the background worker
+/work

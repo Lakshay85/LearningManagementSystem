@@ -148,7 +148,25 @@ const AssignmentsDue = ({ assignments, onOpen }) => (
   </Card>
 );
 
-const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onOpenAssignment, onBrowseCourses }) => {
+const CardsDue = ({ courses, onOpen }) => (
+  <Card title="Flashcards to repeat" className="mb-8">
+    <ul className="-mx-3 -my-2">
+      {courses.map((course) => (
+        <li key={course.courseId}>
+          <button
+            onClick={() => onOpen(course.courseId)}
+            className="w-full text-left p-3 rounded-2xl hover:bg-slate-50 transition-colors flex items-center justify-between gap-4"
+          >
+            <span className="font-semibold text-sm text-slate-900 truncate">{course.courseTitle}</span>
+            <span className="text-xs font-semibold text-slate-600 shrink-0">{plural(course.due, "card")}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </Card>
+);
+
+const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onOpenAssignment, onOpenStudy, onBrowseCourses }) => {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -224,6 +242,7 @@ const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onOpenAs
           />
 
           {data.assignments.length > 0 && <AssignmentsDue assignments={data.assignments} onOpen={onOpenAssignment} />}
+          {data.flashcards.length > 0 && <CardsDue courses={data.flashcards} onOpen={onOpenStudy} />}
 
           <div className="grid grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
             <Stat

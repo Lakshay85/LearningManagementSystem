@@ -34,3 +34,9 @@ def start_of_today() -> datetime:
 
 def start_of_month() -> datetime:
     return _local_midnight(datetime.now().replace(day=1))
+
+
+def as_timestamp(seconds: float) -> str:
+    """A moment in a video, such as 12:30 or 1:02:05."""
+    hours, rest = divmod(int(seconds), 3600)
+    return f"{hours}:{rest // 60:02}:{rest % 60:02}" if hours else f"{rest // 60}:{rest % 60:02}"

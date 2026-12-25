@@ -34,19 +34,23 @@ lms-backend/
 │   ├── discussions/    # Questions and answers under lessons
 │   ├── documents/      # Document management & file routers
 │   ├── health/         # API Healthcheck endpoint
-│   ├── ingestion/      # Ingestion queue & background jobs
+│   ├── ingestion/      # In-memory queue of the older /ingest API
 │   ├── intent/         # LLM intent detector & response generator
+│   ├── jobs/           # Background worker and its queue
 │   ├── llm/            # LLM & embedding provider adapters
+│   ├── media/          # Audio extraction with ffmpeg
 │   ├── messaging/      # In-process asynchronous event dispatcher
 │   ├── models/         # SQLAlchemy models (LMS & RAG)
 │   ├── notifications/  # Notification services, consumers & SSE
 │   ├── rag/            # Full RAG pipeline, structure parser, vector retrieval
 │   ├── storage/        # File storage provider
+│   ├── study/          # Transcripts, summaries, flashcards, practice
 │   ├── users/          # Profile management
 │   ├── videos/         # Video routers, streaming & uploads
 │   ├── config.py       # Pydantic Settings
 │   ├── database.py     # SQLAlchemy connection session helper
 │   ├── database_init.py# Automatic pgvector & index initializer
+│   ├── worker.py       # The background worker as its own process
 │   └── main.py         # Application entrypoint & lifespan
 ├── tests/              # Python test suite
 ├── Dockerfile          # Production Dockerfile
@@ -97,6 +101,24 @@ python -m uvicorn app.main:app --port 8000 --reload
 Without SMTP settings, emails are saved as `.eml` files in `lms-backend/outbox` so that links can be tried locally.
 To send real ones, fill in the SMTP values in `.env` (examples for Gmail, Brevo and Resend are in `.env.example`),
 restart, and use **System Settings > Email > Send a test email to me** as an administrator.
+
+---
+
+## Background worker
+
+Reading documents, transcribing videos and writing study material happen in the background. The jobs are rows in the
+table `background_jobs`, so they survive a restart. By default the worker runs inside the web server. To give it a process
+of its own, set `RUN_WORKER=false` for the web server and start:
+```bash
+python -m app.worker
+```
+
+**Transcripts** need `GROQ_API_KEY`. The sound of a video is sent to Groq in parts of ten minutes; the video itself is not.
+Groq's free plan accepts about 30 minutes of sound per hour and 2 hours per day, so longer lectures pause and go on by
+themselves. ffmpeg comes with the package `imageio-ffmpeg`.
+
+**Search model:** with `EMBEDDING_PROVIDER=fastembed`, the first lesson or question downloads a model of about 1.2 GB to
+`~/.cache/fastembed`.
 
 ---
 

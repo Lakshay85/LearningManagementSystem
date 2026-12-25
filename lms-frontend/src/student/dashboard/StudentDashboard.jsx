@@ -18,6 +18,7 @@ function StudentDashboard() {
   const [selectedEnrolledCourse, setSelectedEnrolledCourse] = useState(null);
   const [startContentId, setStartContentId] = useState(null);
   const [startAssignmentId, setStartAssignmentId] = useState(null);
+  const [startView, setStartView] = useState(null);
   const [loadingEnrolled, setLoadingEnrolled] = useState(true);
   const [showNotifications, setShowNotifications] = useState(false);
 
@@ -44,17 +45,18 @@ function StudentDashboard() {
   }, [fetchEnrolledCourses]);
 
   // Handle viewing enrolled course
-  const handleViewEnrolledCourse = useCallback((enrollment, contentId = null, assignmentId = null) => {
+  const handleViewEnrolledCourse = useCallback((enrollment, contentId = null, assignmentId = null, view = null) => {
     setSelectedEnrolledCourse(enrollment);
     setStartContentId(contentId);
     setStartAssignmentId(assignmentId);
+    setStartView(view);
     setActiveView("course-viewer");
   }, []);
 
   const openCourse = useCallback(
-    (courseId, contentId, assignmentId) => {
+    (courseId, contentId, assignmentId, view) => {
       const enrollment = enrolledCourses.find((item) => item.courseId === courseId);
-      handleViewEnrolledCourse(enrollment || { courseId }, contentId, assignmentId);
+      handleViewEnrolledCourse(enrollment || { courseId }, contentId, assignmentId, view);
     },
     [enrolledCourses, handleViewEnrolledCourse]
   );
@@ -109,6 +111,7 @@ function StudentDashboard() {
             course={selectedEnrolledCourse}
             initialContentId={startContentId}
             initialAssignmentId={startAssignmentId}
+            initialView={startView}
             onBack={handleBackFromCourseViewer}
             onProgressChange={handleProgressChange}
           />
@@ -123,6 +126,7 @@ function StudentDashboard() {
             onContinue={openCourse}
             onOpenCourse={openCourse}
             onOpenAssignment={(courseId, assignmentId) => openCourse(courseId, null, assignmentId)}
+            onOpenStudy={(courseId) => openCourse(courseId, null, null, "study")}
             onBrowseCourses={() => setActiveView("courses")}
           />
         );

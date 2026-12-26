@@ -9,7 +9,7 @@ from fastapi import HTTPException, status
 
 from app.clock import local_offset, start_of_month, start_of_today, to_iso
 from app.models.models import (
-    CourseContent, User, Student, Teacher, Admin, Course, CourseEnrollment,
+    CourseContent, User, Student, Teacher, Parent, Admin, Course, CourseEnrollment,
     Document, Video, Quiz, QuizQuestion, QuizSubmission,
     LLMUsageLog, AuditLog, SystemSetting
 )
@@ -364,6 +364,8 @@ class AdminService:
         elif dto.role in ["faculty", "teacher"]:
             teacher = Teacher(userId=user.id, department=dto.department)
             db.add(teacher)
+        elif dto.role == "parent":
+            db.add(Parent(userId=user.id))
         elif dto.role == "admin":
             admin = Admin(
                 userId=user.id,
@@ -453,6 +455,9 @@ class AdminService:
             student = (await db.execute(select(Student).where(Student.userId == uid))).scalar_one_or_none()
             if not student:
                 db.add(Student(userId=uid))
+        elif new_role == "parent":
+            if not (await db.execute(select(Parent).where(Parent.userId == uid))).scalar_one_or_none():
+                db.add(Parent(userId=uid))
         elif new_role == "admin":
             admin = (await db.execute(select(Admin).where(Admin.userId == uid))).scalar_one_or_none()
             if not admin:

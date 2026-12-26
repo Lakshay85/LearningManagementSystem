@@ -6,7 +6,7 @@ import json
 import urllib.parse
 
 from app.database import get_db
-from app.auth.dependencies import get_current_user, require_faculty
+from app.auth.dependencies import not_a_parent, get_current_user, require_faculty
 from app.courses.schemas import (
     CreateCourseSchema, UpdateCourseSchema, CreateSectionSchema,
     UpdateSectionSchema, CreateContentSchema, UpdateContentSchema, UploadDocumentSchema
@@ -340,7 +340,7 @@ async def preview_document(
 async def enroll_in_course(
     courseId: str,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(not_a_parent)
 ):
     return await course_service.enroll_in_course(db, courseId, current_user["userId"])
 

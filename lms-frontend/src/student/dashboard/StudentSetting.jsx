@@ -1,17 +1,21 @@
 import { useState } from "react";
-import { Bell, User, Lock, Trash2 } from "lucide-react";
+import { Bell, User, Users, Lock, Trash2 } from "lucide-react";
+import { useAuth } from "../../hooks/useAuth";
+import ParentSettings from "./settings/ParentSettings";
 import ProfileSettings from "./settings/ProfileSettings";
 import PasswordSettings from "./settings/PasswordSettings";
 import DangerZone from "./settings/DangerZone";
 import NotificationPreferences from "../../components/common/NotificationPreferences";
 
 const StudentSetting = () => {
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("profile");
 
   const menuItems = [
     { id: "profile", label: "Profile", icon: User },
     { id: "password", label: "Password", icon: Lock },
     { id: "notifications", label: "Notifications", icon: Bell },
+    ...(user?.role === "student" ? [{ id: "parents", label: "Parents", icon: Users }] : []),
     { id: "danger", label: "Danger Zone", icon: Trash2, className: "text-red-600 hover:bg-red-50" },
   ];
 
@@ -23,6 +27,8 @@ const StudentSetting = () => {
         return <PasswordSettings />;
       case "notifications":
         return <NotificationPreferences />;
+      case "parents":
+        return <ParentSettings />;
       case "danger":
         return <DangerZone />;
       default:

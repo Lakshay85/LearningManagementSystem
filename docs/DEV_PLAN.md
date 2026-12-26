@@ -11,7 +11,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | 4 | Accounts and email | Done |
 | 5 | Assignments and discussions | Done |
 | 6 | AI for videos and study tools | Done |
-| 7 | Parent portal, live classes, calendar | Planned |
+| 7 | Parent portal, live classes, calendar | Done |
 | 8 | Coupons and faculty earnings | Planned |
 
 ## Phase 1: security and bug fixes
@@ -110,8 +110,15 @@ Transcripts of languages other than English work, but the search model of the tu
 English and finds less in them.
 
 ## Phase 7: parent portal, live classes, calendar
-- Parent accounts linked to students, with a read-only progress view
-- Live class scheduling (Zoom or Meet links), calendar, reminders
+- [x] Parent accounts, linked with a one-time code that the student creates; both sides can end the link
+- [x] Parents see courses, progress, learning time, results with feedback, attendance and the calendar, and nothing the
+  student writes to others
+- [x] Live classes with a pasted Zoom, Google Meet or Teams link, once or every week, and a link to the recording
+- [x] Attendance: students who opened the meeting from the platform while the class was on
+- [x] One calendar for classes and due dates, for students, teachers and parents, also as a feed for calendar apps
+- [x] Reminders 30 minutes before a class and a day before an assignment is due
+
+Messages never contain a time of day, because the server does not know the reader's time zone; the calendar does.
 
 ## Phase 8: coupons and faculty earnings
 - Coupon codes checked by the server at checkout

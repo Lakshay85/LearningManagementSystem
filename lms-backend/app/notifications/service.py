@@ -1,8 +1,9 @@
 import asyncio
 from typing import Optional, List, Dict, Any, Tuple
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select, update, and_, desc, func
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException, status
 
@@ -18,8 +19,12 @@ from app.notifications.schemas import CreateNotificationSchema, NotificationQuer
 EMAILED_TYPES = {
     NotificationType.ENROLLMENT_SUCCESS, NotificationType.NEW_ENROLLMENT, NotificationType.CONTENT_ADDED,
     NotificationType.COURSE_PUBLISHED, NotificationType.SYSTEM_ANNOUNCEMENT, NotificationType.REMINDER,
-    NotificationType.ASSIGNMENT, NotificationType.DISCUSSION,
+    NotificationType.ASSIGNMENT, NotificationType.DISCUSSION, NotificationType.LIVE_CLASS, NotificationType.FAMILY,
 }
+
+
+PREFERENCES = ["emailNotifications", "pushNotifications", "inAppNotifications", "courseUpdates", "enrollmentAlerts",
+               "newContentAlerts", "systemAnnouncements", "reminderNotifications", "assignmentAlerts", "discussionAlerts"]
 
 
 class NotificationService:
@@ -112,19 +117,20 @@ class NotificationService:
 
         return notification
 
-    def tell_later(self, user_ids: List[Any], type: NotificationType, title: str, message: str, course_id: Any) -> None:
+    def tell_later(self, user_ids: List[Any], type: NotificationType, title: str, message: str, course_id: Any = None) -> None:
         """Notify people in the background, so that the request does not wait for every one of them."""
         if user_ids:
-            task = asyncio.create_task(self._tell([str(i) for i in user_ids], type, title, message, str(course_id)))
+            task = asyncio.create_task(self._tell([str(i) for i in user_ids], type, title, message, course_id and str(course_id)))
             self._tasks.add(task)
             task.add_done_callback(self._tasks.discard)
 
-    async def _tell(self, user_ids: List[str], type: NotificationType, title: str, message: str, course_id: str) -> None:
+    async def _tell(self, user_ids: List[str], type: NotificationType, title: str, message: str, course_id: Optional[str]) -> None:
         try:
             async with AsyncSessionLocal() as db:
+                about = {"referenceType": NotificationReferenceType.COURSE, "referenceId": course_id,
+                         "metadata": {"courseId": course_id}} if course_id else {}
                 await self.create_for_multiple_users(db, user_ids, CreateNotificationSchema(
-                    userId="", type=type, title=title, message=message,
-                    referenceType=NotificationReferenceType.COURSE, referenceId=course_id, metadata={"courseId": course_id}))
+                    userId="", type=type, title=title, message=message, **about))
         except Exception as e:
             print(f"Failed to notify {len(user_ids)} users: {e.__class__.__name__}: {e}")
 
@@ -289,26 +295,14 @@ class NotificationService:
         return {"deleted": count}
 
     async def get_preferences(self, db: AsyncSession, user_id: str) -> NotificationPreference:
-        user_uuid = UUID(user_id)
-        stmt = select(NotificationPreference).where(NotificationPreference.userId == user_uuid)
-        res = await db.execute(stmt)
-        pref = res.scalar_one_or_none()
-
+        mine = select(NotificationPreference).where(NotificationPreference.userId == UUID(user_id))
+        pref = (await db.execute(mine)).scalar_one_or_none()
         if not pref:
-            pref = NotificationPreference(
-                userId=user_uuid,
-                emailNotifications=True,
-                pushNotifications=True,
-                inAppNotifications=True,
-                courseUpdates=True,
-                enrollmentAlerts=True,
-                newContentAlerts=True,
-                systemAnnouncements=True,
-                reminderNotifications=True
-            )
-            db.add(pref)
+            # Two messages at the same time may both get here; the second one takes the row of the first
+            await db.execute(insert(NotificationPreference).values(id=uuid4(), userId=UUID(user_id), **{
+                key: True for key in PREFERENCES}).on_conflict_do_nothing(index_elements=["userId"]))
             await db.commit()
-            await db.refresh(pref)
+            pref = (await db.execute(mine)).scalar_one()
 
         return pref
 
@@ -320,13 +314,7 @@ class NotificationService:
     ) -> NotificationPreference:
         pref = await self.get_preferences(db, user_id)
 
-        allowed_keys = [
-            "emailNotifications", "pushNotifications", "inAppNotifications",
-            "courseUpdates", "enrollmentAlerts", "newContentAlerts",
-            "systemAnnouncements", "reminderNotifications", "assignmentAlerts", "discussionAlerts"
-        ]
-
-        for key in allowed_keys:
+        for key in PREFERENCES:
             if isinstance(updates.get(key), bool):
                 setattr(pref, key, updates[key])
 
@@ -349,9 +337,9 @@ class NotificationService:
             return pref.discussionAlerts
         if type == NotificationType.SYSTEM_ANNOUNCEMENT:
             return pref.systemAnnouncements
-        if type == NotificationType.REMINDER:
+        if type in (NotificationType.REMINDER, NotificationType.LIVE_CLASS):
             return pref.reminderNotifications
-        return True
+        return True  # who can see your progress is always worth a message
 
 # Global notification service instance
 notification_service = NotificationService()

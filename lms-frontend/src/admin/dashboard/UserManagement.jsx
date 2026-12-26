@@ -206,6 +206,7 @@ const UserManagement = ({ onSelectUser }) => {
               <option value="">All Roles</option>
               <option value="student">Student</option>
               <option value="faculty">Faculty</option>
+              <option value="parent">Parent</option>
               <option value="admin">Administrator</option>
             </CustomSelect>
           </div>
@@ -304,6 +305,7 @@ const UserManagement = ({ onSelectUser }) => {
                           >
                             <option value="student">student</option>
                             <option value="faculty">faculty</option>
+                            <option value="parent">parent</option>
                             <option value="admin">admin</option>
                           </CustomSelect>
                         </div>
@@ -490,6 +492,7 @@ const UserManagement = ({ onSelectUser }) => {
                   >
                     <option value="student">Student</option>
                     <option value="faculty">Faculty</option>
+                    <option value="parent">Parent</option>
                     <option value="admin">Administrator</option>
                   </CustomSelect>
                 </div>

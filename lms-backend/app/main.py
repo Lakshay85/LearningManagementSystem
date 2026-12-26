@@ -39,6 +39,9 @@ from app.discussions.router import router as discussions_router
 from app.admin.moderation import router as moderation_router
 from app.jobs.handlers import start_worker, worker
 from app.study.router import router as study_router
+from app.calendar.router import router as calendar_router
+from app.family.router import router as family_router
+from app.live.router import router as live_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -120,6 +123,9 @@ app.include_router(assignments_router)
 app.include_router(discussions_router)
 app.include_router(moderation_router)
 app.include_router(study_router)
+app.include_router(family_router)
+app.include_router(live_router)
+app.include_router(calendar_router)
 
 @app.get("/")
 def read_root():

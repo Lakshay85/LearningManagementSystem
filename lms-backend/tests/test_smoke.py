@@ -8,7 +8,7 @@ from app.main import app
 STREAMS = ("/notifications/sse", "/ingest/progress/{taskId}")  # these stay open
 CONTENT = {"courses/content": "text_lesson", "documentId": "doc", "document_id": "doc", "quizId": "quiz",
            "courseId": "course", "user_id": "student", "code": "quiz", "taskId": "quiz", "docId": "doc",
-           "sessionId": "quiz", "assignmentId": "quiz", "fileId": "quiz", "/videos/": "video", "/documents/": "doc", "/courses/": "course"}
+           "sessionId": "quiz", "assignmentId": "quiz", "studentId": "student", "classId": "quiz", "token": "quiz", "fileId": "quiz", "/videos/": "video", "/documents/": "doc", "/courses/": "course"}
 
 
 def addresses():
@@ -25,7 +25,7 @@ def fill(path, ids):
     return re.sub(r"\{(\w+)\}", value, path)
 
 
-@pytest.mark.parametrize("name", [None, "student", "teacher", "admin"])
+@pytest.mark.parametrize("name", [None, "student", "teacher", "parent", "admin"])
 async def test_no_read_address_crashes(world, name):
     paths = addresses()
     assert len(paths) > 50

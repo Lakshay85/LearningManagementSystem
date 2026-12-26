@@ -18,6 +18,7 @@ const Sidebar = ({
     { icon: "dashboard", label: "Dashboard", view: "dashboard" },
     { icon: "explore", label: "Browse Courses", view: "courses" },
     { icon: "quiz", label: "Quiz", view: "quiz" },
+    { icon: "calendar_month", label: "Calendar", view: "calendar" },
   ];
 
   // Get course category color

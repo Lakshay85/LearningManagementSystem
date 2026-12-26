@@ -31,3 +31,6 @@ export const formatTimestamp = (seconds) => {
   const rest = String(total % 60).padStart(2, "0");
   return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 };
+
+/** "17:00" or "5:00 PM", as the reader is used to */
+export const formatClock = (iso) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

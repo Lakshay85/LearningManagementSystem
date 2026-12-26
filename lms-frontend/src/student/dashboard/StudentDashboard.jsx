@@ -5,6 +5,7 @@ import Topbar from "./Topbar";
 import MainSection from "./MainSection";
 import AvailableCourses from "./AvailableCourses";
 import CourseViewer from "./CourseViewer";
+import Calendar from "../../components/calendar/Calendar";
 import StudentSetting from "./StudentSetting";
 import StudentQuizHub from "./StudentQuizHub";
 import NotificationSection from "../../components/NotificationSection";
@@ -103,6 +104,8 @@ function StudentDashboard() {
         return <AvailableCourses onEnrollSuccess={handleEnrollSuccess} />;
       case "settings":
         return <StudentSetting />;
+      case "calendar":
+        return <Calendar />;
       case "quiz":
         return <StudentQuizHub onQuizSubmitted={fetchEnrolledCourses} />;
       case "course-viewer":

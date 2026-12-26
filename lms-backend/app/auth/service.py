@@ -12,7 +12,7 @@ from jose import jwt, JWTError
 
 from app.clock import utcnow
 from app.config import settings
-from app.models.models import User, Student, Teacher, NotificationPreference
+from app.models.models import User, Parent, Student, Teacher, NotificationPreference
 from app.models.enums import UserRole, UserStatus
 from app.email import templates
 from app.email.mailer import mailer
@@ -160,7 +160,8 @@ class AuthService:
         await db.commit()
         mailer.send_later(templates.password_changed(user))
 
-    async def signup(self, db: AsyncSession, signup_dto: SignupSchema) -> Dict[str, Any]:
+    async def signup(self, db: AsyncSession, signup_dto: SignupSchema, role: UserRole = UserRole.STUDENT) -> Dict[str, Any]:
+        """A new student, or a new parent."""
         await require_setting(db, "allowRegistrations", "New registrations are currently closed")
         if await self.find_by_email(db, signup_dto.email):
             raise HTTPException(
@@ -176,17 +177,13 @@ class AuthService:
             password=hashed_password,
             firstName=signup_dto.firstName,
             lastName=signup_dto.lastName,
-            role=UserRole.STUDENT,
+            role=role,
             **await default_llm_limits(db)
         )
         db.add(user)
         await db.flush()  # To populate user.id
 
-        # Create student record
-        student = Student(
-            userId=user.id
-        )
-        db.add(student)
+        db.add(Parent(userId=user.id) if role == UserRole.PARENT else Student(userId=user.id))
 
         # Create default notification preferences
         pref = NotificationPreference(
@@ -205,7 +202,7 @@ class AuthService:
         mailer.send_later(templates.verify_email(user, verification))
 
         return {
-            "message": "Student registered successfully",
+            "message": "Your account was created",
             "user": {
                 "id": str(user.id),
                 "email": user.email,

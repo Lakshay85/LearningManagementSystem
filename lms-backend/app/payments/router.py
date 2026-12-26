@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import HTTPException
 from uuid import UUID
 
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, not_a_parent
 from app.certificates import service as certificates
 from app.courses.service import CourseService
 from app.database import get_db
@@ -52,7 +52,7 @@ async def _revoke_enrollment(db: AsyncSession, course_id: str, student_id: str):
 
 @router.post("/courses/{courseId}/order", status_code=status.HTTP_201_CREATED)
 async def create_order(courseId: str, db: AsyncSession = Depends(get_db),
-                       current_user: dict = Depends(get_current_user)):
+                       current_user: dict = Depends(not_a_parent)):
     try:
         course_uuid = UUID(courseId)
     except ValueError:

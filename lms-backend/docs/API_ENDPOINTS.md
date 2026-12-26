@@ -350,6 +350,30 @@ A running job is `queued`, `waiting` (until `resumesAt`), `running` or `failed`,
 `POST /v1/rag/query/stream` sends a last event `{"type": "sources", "sources": [...]}` before `done`. The numbers in the
 answer, such as `[2]`, are the `n` of a source, which has the lesson (`contentId`) and, for videos, `startSeconds`.
 
+### Parents
+```
+POST   /auth/parent/signup        like the student sign-up
+GET    /family/parents            (Student) linked parents, and the open code
+POST   /family/invite             (Student) a new code, for one use within 7 days
+POST   /family/children           (Parent) {"code": "ABCD-EFGH"}
+GET    /family/children           (Parent)
+GET    /family/children/:studentId    (Parent) progress, results and attendance
+DELETE /family/links/:userId      (Student or parent) ends the link with the other one
+```
+
+### Live Classes and Calendar
+```
+GET   /courses/:courseId/live-classes    coming ones first, then past ones
+POST  /courses/:courseId/live-classes    (Faculty) {"title": "...", "starts": ["2027-01-05T12:00:00Z"], "durationMinutes": 60, "joinUrl": "https://..."}
+PATCH /live-classes/:id                  (Faculty) also "recordingUrl"
+POST  /live-classes/:id/cancel           (Faculty) {"following": false}   true also cancels the later ones of the series
+GET   /live-classes/:id/attendance       (Faculty)
+POST  /live-classes/:id/join             (Student) counts as attending from 15 minutes before the start until the end
+GET   /calendar?start=&end=              classes and due dates, up to 100 days
+POST  /calendar/feed                     {"renew": false}   the path of the feed; true makes a new one
+GET   /calendar/feed/:token.ics          for calendar apps, without signing in
+```
+
 ### Moderation (Admin)
 ```
 GET    /admin/moderation/posts?search=&page=1

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../../hooks/useAuth";
 import RecommendedVideos from "./RecommendedVideos";
 import WeekChart from "../components/WeekChart";
+import ClassLinks from "../../components/calendar/ClassLinks";
 import LmsLogo from "../../components/common/LmsLogo";
 import notificationApi from "../../utils/notificationApi";
 import studentApi from "../../utils/studentApi";
@@ -148,6 +149,22 @@ const AssignmentsDue = ({ assignments, onOpen }) => (
   </Card>
 );
 
+const NextClasses = ({ classes }) => (
+  <Card title="Live classes" className="mb-8">
+    <ul className="divide-y divide-slate-100 -my-3">
+      {classes.map((item) => (
+        <li key={item.id} className="py-3 flex flex-wrap items-center justify-between gap-3">
+          <span className="min-w-0">
+            <span className="block font-semibold text-sm text-slate-900 truncate">{item.title}</span>
+            <span className="block text-xs text-slate-500">{formatDateTime(item.startsAt)}, {item.courseTitle}</span>
+          </span>
+          <ClassLinks item={item} />
+        </li>
+      ))}
+    </ul>
+  </Card>
+);
+
 const CardsDue = ({ courses, onOpen }) => (
   <Card title="Flashcards to repeat" className="mb-8">
     <ul className="-mx-3 -my-2">
@@ -241,6 +258,7 @@ const MainSection = ({ onToggleNotifications, onContinue, onOpenCourse, onOpenAs
             onBrowseCourses={onBrowseCourses}
           />
 
+          {data.classes.length > 0 && <NextClasses classes={data.classes} />}
           {data.assignments.length > 0 && <AssignmentsDue assignments={data.assignments} onOpen={onOpenAssignment} />}
           {data.flashcards.length > 0 && <CardsDue courses={data.flashcards} onOpen={onOpenStudy} />}
 

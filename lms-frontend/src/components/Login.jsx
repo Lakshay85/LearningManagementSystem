@@ -30,6 +30,8 @@ const Login = () => {
         return "/faculty/dashboard";
       case "admin":
         return "/admin/dashboard";
+      case "parent":
+        return "/parent/dashboard";
       case "student":
       default:
         return "/dashboard";
@@ -196,6 +198,12 @@ const Login = () => {
                     href="/faculty/signup"
                   >
                     Faculty Sign Up
+                  </a>
+                </p>
+                <p className="text-center text-sm text-text-sub mt-3">
+                  Is your child learning here?
+                  <a className="text-indigo-700 font-bold hover:underline ml-1" href="/parent/signup">
+                    Parent Sign Up
                   </a>
                 </p>
               </div>

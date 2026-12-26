@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.config import settings
+from app.models.enums import UserRole
 from app.auth.schemas import (
     SignupSchema, FacultySignupSchema, LoginSchema,
     UpdatePasswordSchema, UpdateProfileSchema, ForgotPasswordSchema,
@@ -52,6 +53,14 @@ async def student_signup(request: Request, response: Response, dto: SignupSchema
         "message": result["message"],
         "user": result["user"]
     }
+
+
+@router.post("/parent/signup", status_code=status.HTTP_201_CREATED)
+async def parent_signup(request: Request, response: Response, dto: SignupSchema, db: AsyncSession = Depends(get_db)):
+    limiter.hit(f"signup:{client_ip(request)}", 20, HOUR)
+    result = await service.signup(db, dto, UserRole.PARENT)
+    set_auth_cookies(response, result["accessToken"], result["refreshToken"])
+    return {"message": result["message"], "user": result["user"]}
 
 
 @router.post("/faculty/signup", status_code=status.HTTP_201_CREATED)

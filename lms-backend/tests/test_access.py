@@ -18,7 +18,7 @@ async def test_only_admin_routes_can_list_or_delete_users(world):
         r = await world.call(name, "DELETE", f"/users/{world.ids['rival']}")
         assert r.status_code in (401, 403, 404, 405)
     async with world.Session() as s:
-        assert len((await s.execute(select(User.id))).all()) == 5
+        assert len((await s.execute(select(User.id))).all()) == 6  # nobody was deleted
 
 
 async def test_responses_never_carry_credentials(world):

@@ -20,6 +20,7 @@ from sqlalchemy.orm import selectinload
 from app.clock import to_iso, utcnow
 from app.certificates import service as certificates
 from app.courses.access import ENROLLED_STATUSES, is_enrolled, parse_id
+from app.live.service import next_classes
 from app.models.enums import ContentType, EnrollmentStatus, QuizStatus
 from app.models.models import (
     Assignment, AssignmentSubmission, Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, Flashcard,
@@ -295,6 +296,7 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         "continueLearning": resume,
         "assignments": await _due_soon(db, student_id),
         "flashcards": await _cards_due(db, student_id),
+        "classes": await next_classes(db, student_id),
         "courses": [{
             "courseId": str(e.courseId), "title": e.course.title,
             "instructor": f"{e.course.instructor.firstName} {e.course.instructor.lastName}",

@@ -4,7 +4,7 @@ A request adds a job in its own transaction with `enqueue`. The worker (app/jobs
 """
 import asyncio
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
 
 from sqlalchemy import event, or_, select, text, update
@@ -18,6 +18,8 @@ from app.models.models import BackgroundJob
 INDEX_LESSON = "index_lesson"          # key: lesson id
 TRANSCRIBE_VIDEO = "transcribe_video"  # key: video id
 STUDY_MATERIAL = "study_material"      # key: lesson id
+CLASS_REMINDER = "class_reminder"      # key: live class id
+ASSIGNMENT_REMINDER = "assignment_reminder"  # key: assignment id
 
 LOST_AFTER = timedelta(minutes=2)  # a running job without a heartbeat for this long is taken over
 
@@ -46,15 +48,17 @@ def wake() -> None:
         listener.set()
 
 
-async def enqueue(db: AsyncSession, kind: str, key: Any, user_id: Any = None) -> None:
-    """The caller commits. A job that is already waiting is tried now; one that is running is left alone."""
+async def enqueue(db: AsyncSession, kind: str, key: Any, user_id: Any = None, run_at: Optional[datetime] = None) -> None:
+    """The caller commits. Runs now, or at `run_at`. That also moves a job that is already waiting; one that is
+    running is left alone."""
     now = utcnow()
+    run_at = run_at or now
     row = insert(BackgroundJob).values(
-        id=uuid.uuid4(), kind=kind, key=str(key), status="queued", payload={}, runAt=now, createdAt=now,
+        id=uuid.uuid4(), kind=kind, key=str(key), status="queued", payload={}, runAt=run_at, createdAt=now,
         userId=uuid.UUID(str(user_id)) if user_id else None)
     await db.execute(row.on_conflict_do_update(
         index_elements=["kind", "key"], index_where=text("status IN ('queued', 'running')"),
-        set_={"runAt": now}, where=BackgroundJob.status == "queued"))
+        set_={"runAt": run_at}, where=BackgroundJob.status == "queued"))
     event.listen(db.sync_session, "after_commit", lambda _: wake(), once=True)
 
 

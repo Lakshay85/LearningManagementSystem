@@ -70,6 +70,9 @@ export const AuthProvider = ({ children }) => {
         if (role === "teacher" || role === "faculty") {
             return "/faculty/dashboard";
         }
+        if (role === "parent") {
+            return "/parent/dashboard";
+        }
         return "/dashboard";
     }, [user]);
 

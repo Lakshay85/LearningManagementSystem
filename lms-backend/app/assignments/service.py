@@ -4,7 +4,7 @@ A student can hand in again until the work is graded, and the new version replac
 date that is only possible when the teacher accepts late work, or returned the work for changes.
 """
 import uuid
-from datetime import datetime, timezone
+from datetime import timedelta
 from typing import Any, Dict, List, Optional
 from uuid import UUID
 
@@ -14,8 +14,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.assignments.schemas import AssignmentChanges, NewAssignment
-from app.clock import to_iso, utcnow
+from app.clock import as_utc, to_iso, utcnow
 from app.courses.access import ENROLLED_STATUSES, can_manage, is_enrolled, parse_id, require_course_manager
+from app.database import AsyncSessionLocal
+from app.jobs import queue
+from app.jobs.worker import Job
 from app.models.enums import NotificationType
 from app.models.models import (
     Assignment, AssignmentFile, AssignmentSubmission, Course, CourseEnrollment, User,
@@ -24,12 +27,9 @@ from app.notifications.service import notification_service
 from app.progress.service import record_work
 from app.storage import private_files
 
+REMIND_BEFORE = timedelta(hours=24)
 MAX_FILES = 5
 SUBMITTED, RETURNED, GRADED = "submitted", "returned", "graded"
-
-
-def _to_utc(value: Optional[datetime]) -> Optional[datetime]:
-    return value.astimezone(timezone.utc).replace(tzinfo=None) if value and value.tzinfo else value
 
 
 def _file(file: AssignmentFile) -> Dict[str, Any]:
@@ -114,7 +114,7 @@ async def create(db: AsyncSession, user: dict, body: NewAssignment) -> Dict[str,
     course = await require_course_manager(db, body.courseId, user)
     assignment = Assignment(
         id=uuid.uuid4(), courseId=course.id, title=body.title.strip(), instructions=body.instructions,
-        dueAt=_to_utc(body.dueAt), allowLate=body.allowLate, maxPoints=body.maxPoints, createdAt=utcnow())
+        dueAt=as_utc(body.dueAt), allowLate=body.allowLate, maxPoints=body.maxPoints, createdAt=utcnow())
     db.add(assignment)
     await db.commit()
     return _assignment(assignment)
@@ -129,10 +129,12 @@ async def change(db: AsyncSession, assignment_id: str, user: dict, body: Assignm
         if highest is not None and changes["maxPoints"] < highest:
             raise HTTPException(status_code=400, detail=f"A student already has {float(highest):g} points")
     if "dueAt" in changes:
-        changes["dueAt"] = _to_utc(changes["dueAt"])
+        changes["dueAt"] = as_utc(changes["dueAt"])
     for name, value in changes.items():
         if value is not None or name in ("instructions", "dueAt"):  # only these may be cleared
             setattr(assignment, name, value)
+    if "dueAt" in changes:
+        await _schedule_reminder(db, assignment)
     await db.commit()
     return _assignment(assignment)
 
@@ -141,6 +143,7 @@ async def publish(db: AsyncSession, assignment_id: str, user: dict) -> Dict[str,
     assignment = await _managed(db, assignment_id, user)
     if not assignment.publishedAt:
         assignment.publishedAt = utcnow()
+        await _schedule_reminder(db, assignment)
         await db.commit()
         course = await db.get(Course, assignment.courseId)
         students = (await db.execute(select(CourseEnrollment.studentId).where(
@@ -149,6 +152,31 @@ async def publish(db: AsyncSession, assignment_id: str, user: dict) -> Dict[str,
             students, NotificationType.ASSIGNMENT, f"New assignment in {course.title}",
             f"{assignment.title} is ready in {course.title}." + (" Open it to see when it is due." if assignment.dueAt else ""), course.id)
     return _assignment(assignment)
+
+
+async def _schedule_reminder(db: AsyncSession, assignment: Assignment) -> None:
+    if assignment.publishedAt and assignment.dueAt and assignment.dueAt - REMIND_BEFORE > utcnow():
+        await queue.enqueue(db, queue.ASSIGNMENT_REMINDER, assignment.id, run_at=assignment.dueAt - REMIND_BEFORE)
+
+
+async def remind(job: Job) -> None:
+    """Tell the students who have not handed in that the due date is close."""
+    async with AsyncSessionLocal() as db:
+        assignment = await db.get(Assignment, UUID(job.key))
+        now = utcnow()
+        if not assignment or not assignment.publishedAt or not assignment.dueAt or not (
+                now < assignment.dueAt <= now + REMIND_BEFORE + timedelta(minutes=5)):
+            return  # deleted, over, or moved to later, which has a reminder of its own
+        course = await db.get(Course, assignment.courseId)
+        done = select(AssignmentSubmission.studentId).where(
+            AssignmentSubmission.assignmentId == assignment.id, AssignmentSubmission.status != RETURNED)
+        students = (await db.execute(select(CourseEnrollment.studentId).where(
+            CourseEnrollment.courseId == course.id, CourseEnrollment.status.in_(ENROLLED_STATUSES),
+            CourseEnrollment.studentId.not_in(done)))).scalars().all()
+    hours = round((assignment.dueAt - now).total_seconds() / 3600)
+    left = f"in about {hours} hours" if hours > 1 else "within the hour"
+    notification_service.tell_later(students, NotificationType.REMINDER, f"{assignment.title} is due {left}",
+                                    f"You have not handed in {assignment.title} in {course.title} yet. It is due {left}.", course.id)
 
 
 async def remove(db: AsyncSession, assignment_id: str, user: dict) -> None:

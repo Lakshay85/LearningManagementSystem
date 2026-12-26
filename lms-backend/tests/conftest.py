@@ -183,7 +183,7 @@ async def world(pg_session, tmp_path, monkeypatch):
     async with pg_session() as s:
         people = {}
         for name, role in [("teacher", "faculty"), ("rival", "faculty"), ("student", "student"),
-                           ("outsider", "student"), ("admin", "admin")]:
+                           ("outsider", "student"), ("parent", "parent"), ("admin", "admin")]:
             people[name] = User(email=f"{name}@x.com", password=hashed, role=role, firstName=name,
                                 lastName="L", refreshToken=f"refresh-{name}")
         s.add_all(people.values())

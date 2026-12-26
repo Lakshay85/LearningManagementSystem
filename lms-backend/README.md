@@ -29,14 +29,17 @@ lms-backend/
 ├── app/
 │   ├── assignments/    # Assignments, submissions, grading
 │   ├── auth/           # Authentication routes & JWT strategies
+│   ├── calendar/       # Calendar and its feed for calendar apps
 │   ├── chat/           # Chat session & message persistence
 │   ├── courses/        # Course and syllabus routers & schemas
 │   ├── discussions/    # Questions and answers under lessons
 │   ├── documents/      # Document management & file routers
+│   ├── family/         # Parents linked to students
 │   ├── health/         # API Healthcheck endpoint
 │   ├── ingestion/      # In-memory queue of the older /ingest API
 │   ├── intent/         # LLM intent detector & response generator
 │   ├── jobs/           # Background worker and its queue
+│   ├── live/           # Live classes and attendance
 │   ├── llm/            # LLM & embedding provider adapters
 │   ├── media/          # Audio extraction with ffmpeg
 │   ├── messaging/      # In-process asynchronous event dispatcher

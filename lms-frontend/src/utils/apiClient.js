@@ -100,6 +100,7 @@ const createErrorResponse = (error) => {
   } else if (Array.isArray(data?.detail) && data.detail.length > 0) {
     message = data.detail
       .map((d) => (typeof d === "string" ? d : d.msg || `${d.loc?.slice(1).join(".") || "field"}: ${d.msg}`))
+      .map((text) => text.replace(/^Value error, /, "")) // added by the server to its own messages
       .join(", ");
   } else if (data?.message) {
     message = data.message;

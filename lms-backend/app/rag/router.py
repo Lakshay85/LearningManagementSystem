@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Optional, List, Dict, Any
 
 from app.admin.settings_store import require_setting
-from app.auth.dependencies import get_current_user, RoleChecker
+from app.auth.dependencies import get_current_user, not_a_parent, RoleChecker
 from app.courses.access import accessible_course_ids, require_course_manager, require_course_member
 from app.database import get_db
 from app.rag.dto import (
@@ -43,7 +43,7 @@ def parse_metadata(raw: Optional[str]) -> Dict[str, Any]:
 async def query_stream(
     dto: QueryDto,
     db: AsyncSession = Depends(get_db),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(not_a_parent)
 ):
     user_id = current_user["userId"]
     if current_user["role"] == "student":

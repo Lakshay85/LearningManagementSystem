@@ -12,6 +12,8 @@ import LandingPage from "./components/LandingPage";
 import StudentDashboard from "./student/dashboard/StudentDashboard";
 import FacultyDashboard from "./faculty/dashboard/FacultyDashboard";
 import AdminDashboard from "./admin/dashboard/AdminDashboard";
+import ParentDashboard from "./parent/ParentDashboard";
+import ParentSignup from "./parent/ParentSignup";
 import CertificatePage from "./components/CertificatePage";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
@@ -32,10 +34,10 @@ const LoadingScreen = () => (
 );
 
 /**
- * Protected route wrapper for students
+ * Protected route: anyone with another role is sent to their own dashboard
  */
-const StudentRoute = ({ children }) => {
-  const { isAuthenticated, isLoading, user } = useAuth();
+const RoleRoute = ({ roles, children }) => {
+  const { isAuthenticated, isLoading, user, getDashboardPath } = useAuth();
 
   if (isLoading) {
     return <LoadingScreen />;
@@ -45,65 +47,7 @@ const StudentRoute = ({ children }) => {
     return <Navigate to="/login" />;
   }
 
-  const role = user?.role;
-  if (role === "admin") {
-    return <Navigate to="/admin/dashboard" />;
-  }
-  if (role === "teacher" || role === "faculty") {
-    return <Navigate to="/faculty/dashboard" />;
-  }
-
-  return children;
-};
-
-/**
- * Protected route wrapper for faculty
- */
-const FacultyRoute = ({ children }) => {
-  const { isAuthenticated, isLoading, user } = useAuth();
-
-  if (isLoading) {
-    return <LoadingScreen />;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" />;
-  }
-
-  const role = user?.role;
-  if (role === "admin") {
-    return <Navigate to="/admin/dashboard" />;
-  }
-  if (role !== "teacher" && role !== "faculty") {
-    return <Navigate to="/dashboard" />;
-  }
-
-  return children;
-};
-
-/**
- * Protected route wrapper for admins
- */
-const AdminRoute = ({ children }) => {
-  const { isAuthenticated, isLoading, user } = useAuth();
-
-  if (isLoading) {
-    return <LoadingScreen />;
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" />;
-  }
-
-  const role = user?.role;
-  if (role !== "admin") {
-    if (role === "teacher" || role === "faculty") {
-      return <Navigate to="/faculty/dashboard" />;
-    }
-    return <Navigate to="/dashboard" />;
-  }
-
-  return children;
+  return roles.includes(user?.role) ? children : <Navigate to={getDashboardPath()} />;
 };
 
 /**
@@ -161,6 +105,14 @@ const AppRoutes = () => {
           </PublicRoute>
         }
       />
+      <Route
+        path="/parent/signup"
+        element={
+          <PublicRoute>
+            <ParentSignup />
+          </PublicRoute>
+        }
+      />
       {/* Open to everyone, signed in or not: this is how a certificate is checked */}
       <Route path="/certificate/:code" element={<CertificatePage />} />
       {/* Links from emails work whether or not someone is signed in */}
@@ -170,25 +122,33 @@ const AppRoutes = () => {
       <Route
         path="/dashboard"
         element={
-          <StudentRoute>
+          <RoleRoute roles={["student"]}>
             <StudentDashboard />
-          </StudentRoute>
+          </RoleRoute>
         }
       />
       <Route
         path="/faculty/dashboard"
         element={
-          <FacultyRoute>
+          <RoleRoute roles={["teacher", "faculty"]}>
             <FacultyDashboard />
-          </FacultyRoute>
+          </RoleRoute>
         }
       />
       <Route
         path="/admin/dashboard"
         element={
-          <AdminRoute>
+          <RoleRoute roles={["admin"]}>
             <AdminDashboard />
-          </AdminRoute>
+          </RoleRoute>
+        }
+      />
+      <Route
+        path="/parent/dashboard"
+        element={
+          <RoleRoute roles={["parent"]}>
+            <ParentDashboard />
+          </RoleRoute>
         }
       />
     </Routes>

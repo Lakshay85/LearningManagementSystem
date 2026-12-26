@@ -107,6 +107,14 @@ require_faculty = RoleChecker(["faculty", "teacher"])
 require_student = RoleChecker(["student"])
 require_admin = RoleChecker(["admin"])
 
+
+async def not_a_parent(current_user: dict = Depends(get_current_user)) -> dict:
+    """Parents follow what their children learn. They do not take courses with the same account."""
+    if current_user["role"] == "parent":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This is not possible with a parent account")
+    return current_user
+
+
 class PermissionChecker:
     """Check if the current user (admin) has a specific permission."""
     def __init__(self, required_permission: str):

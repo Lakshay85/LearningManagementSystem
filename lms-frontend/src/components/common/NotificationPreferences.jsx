@@ -16,6 +16,7 @@ const GROUPS = [
       { key: "enrollmentAlerts", label: "Enrollments", hint: "Your own, and new students in courses you teach" },
       { key: "newContentAlerts", label: "New lessons", hint: "Lessons added to your courses, and finished uploads" },
       { key: "assignmentAlerts", label: "Assignments", hint: "New ones, grades, and work handed in to you" },
+      { key: "reminderNotifications", label: "Live classes and reminders", hint: "New, moved or cancelled classes, and what is due soon" },
       { key: "discussionAlerts", label: "Questions", hint: "Questions to you, and answers to yours" },
       { key: "courseUpdates", label: "Course updates", hint: "When a course is published" },
     ],

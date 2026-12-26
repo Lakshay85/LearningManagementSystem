@@ -117,6 +117,8 @@ class NotificationType(str, Enum):
     REMINDER = 'reminder'
     ASSIGNMENT = 'assignment'
     DISCUSSION = 'discussion'
+    LIVE_CLASS = 'live_class'
+    FAMILY = 'family'
 
 class NotificationReferenceType(str, Enum):
     COURSE = 'course'

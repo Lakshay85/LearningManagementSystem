@@ -24,6 +24,7 @@ import {
   SkipForward,
   MessageSquare,
   NotebookPen,
+  Radio,
   ClipboardCheck,
 } from "lucide-react";
 import authApi from "../../utils/authApi";
@@ -38,6 +39,7 @@ import CourseAssignments from "../components/assignments/CourseAssignments";
 import CourseReviews from "../components/reviews/CourseReviews";
 import LessonQuestions from "../../components/discussion/LessonQuestions";
 import Modal from "../../components/common/Modal";
+import LiveClasses from "../components/LiveClasses";
 import CourseStudy from "../components/study/CourseStudy";
 import LessonSummary from "../components/study/LessonSummary";
 import Transcript from "../components/study/Transcript";
@@ -523,7 +525,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
   const [error, setError] = useState(null);
   const [selectedContent, setSelectedContent] = useState(null);
   const [showChat, setShowChat] = useState(false);
-  const [courseView, setCourseView] = useState("lessons"); // or "quizzes", "assignments", "study"
+  const [courseView, setCourseView] = useState("lessons"); // or "quizzes", "assignments", "study", "classes"
   const [sideTab, setSideTab] = useState("lessons"); // or "questions", "transcript", "summary"
   const [seek, setSeek] = useState(null); // { contentId, seconds }, a new object for every click
   const [aids, setAids] = useState({}); // transcript and study material by lesson id
@@ -811,6 +813,7 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
             { view: "quizzes", label: "Quizzes", icon: ClipboardCheck },
             { view: "assignments", label: "Assignments", icon: NotebookPen },
             { view: "study", label: "Study", icon: GraduationCap },
+            { view: "classes", label: "Live classes", icon: Radio },
           ].map((tab) => (
             <button
               key={tab.view}
@@ -846,6 +849,10 @@ const CourseViewer = ({ course: initialCourse, initialContentId, initialAssignme
           {courseView === "assignments" ? (
             <div className="h-full overflow-y-auto p-6 bg-gray-50">
               <CourseAssignments key={courseId} courseId={courseId} initialAssignmentId={initialAssignmentId} onChanged={refreshProgress} />
+            </div>
+          ) : courseView === "classes" ? (
+            <div className="h-full overflow-y-auto p-6 bg-gray-50">
+              <LiveClasses courseId={courseId} />
             </div>
           ) : courseView === "study" ? (
             <div className="h-full overflow-y-auto p-6 bg-gray-50">

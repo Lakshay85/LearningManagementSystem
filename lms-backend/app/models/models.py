@@ -663,12 +663,73 @@ class PracticeSet(Base):
     __table_args__ = (Index('ix_practice_sets_studentId_courseId', 'studentId', 'courseId', 'createdAt'),)
 
 
+class ParentLink(Base):
+    """A parent who may see a student's progress. Both are users."""
+    __tablename__ = 'parent_links'
+
+    parentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    createdAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (Index('ix_parent_links_studentId', 'studentId'),)
+
+
+class ParentInvite(Base):
+    """The code a student gave to a parent. Deleted once it is used."""
+    __tablename__ = 'parent_invites'
+
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    code = Column(String(20), unique=True, nullable=False)
+    expiresAt = Column(DateTime, nullable=False)
+
+
+class LiveClass(Base):
+    __tablename__ = 'live_classes'
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='CASCADE'), nullable=False)
+    seriesId = Column(UUID(as_uuid=True), nullable=True)  # shared by classes that were planned together
+    title = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    startsAt = Column(DateTime, nullable=False)
+    endsAt = Column(DateTime, nullable=False)
+    joinUrl = Column(String(1000), nullable=False)
+    recordingUrl = Column(String(1000), nullable=True)
+    cancelledAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (
+        CheckConstraint('"endsAt" > "startsAt"', name='ck_live_classes_times'),
+        Index('ix_live_classes_courseId_startsAt', 'courseId', 'startsAt'),
+        Index('ix_live_classes_seriesId', 'seriesId'),
+    )
+
+
+class ClassAttendance(Base):
+    """A student opened the meeting from the platform while the class was on."""
+    __tablename__ = 'class_attendance'
+
+    classId = Column(UUID(as_uuid=True), ForeignKey('live_classes.id', ondelete='CASCADE'), primary_key=True)
+    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    joinedAt = Column(DateTime, nullable=False)
+
+    __table_args__ = (Index('ix_class_attendance_studentId', 'studentId'),)
+
+
+class CalendarFeed(Base):
+    """The secret address under which a calendar app reads a user's calendar."""
+    __tablename__ = 'calendar_feeds'
+
+    userId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    token = Column(String(64), unique=True, nullable=False)
+
+
 class Notification(Base):
     __tablename__ = 'notifications'
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     userId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False, index=True)
-    type = Column(pgEnum('course_published', 'course_updated', 'content_added', 'enrollment_success', 'new_enrollment', 'video_uploaded', 'video_processed', 'document_uploaded', 'system_announcement', 'reminder', 'assignment', 'discussion', name='notifications_type_enum', create_type=False), nullable=False)
+    type = Column(pgEnum('course_published', 'course_updated', 'content_added', 'enrollment_success', 'new_enrollment', 'video_uploaded', 'video_processed', 'document_uploaded', 'system_announcement', 'reminder', 'assignment', 'discussion', 'live_class', 'family', name='notifications_type_enum', create_type=False), nullable=False)
     title = Column(String, nullable=False)
     message = Column(Text, nullable=False)
     isRead = Column(Boolean, default=False)

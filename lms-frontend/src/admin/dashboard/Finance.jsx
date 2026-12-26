@@ -5,14 +5,15 @@ import Modal from "../../components/common/Modal";
 import CouponManager from "../../components/finance/CouponManager";
 import EarningsStatement from "../../components/finance/EarningsStatement";
 import MonthChart from "../../components/finance/MonthChart";
-import { Cell, Figure, Panel, Table } from "../../components/finance/Panels";
+import { Cell, Panel, Table } from "../../components/finance/Panels";
+import { PageHeader, StatStrip, Tabs } from "../../components/ui";
 import adminApi from "../../utils/adminApi";
 import financeApi from "../../utils/financeApi";
 import { formatMoney, toPaise } from "../../utils/formatMoney";
 
-const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
+const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-brand-500";
 const label = "block text-sm font-semibold text-slate-800 mb-1";
-const primary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60";
+const primary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60";
 
 const PayoutForm = ({ teacher, available, onSaved, onClose }) => {
   const [amount, setAmount] = useState(String(available / 100));
@@ -48,7 +49,7 @@ const PayoutForm = ({ teacher, available, onSaved, onClose }) => {
         <div>
           <label htmlFor="payout-amount" className={label}>Amount in rupees</label>
           <input id="payout-amount" inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} className={input} />
-          <p className="text-xs text-slate-500 mt-1">{formatMoney(available)} can be paid out.</p>
+          <p className="text-[0.8125rem] text-slate-500 mt-1">{formatMoney(available)} can be paid out.</p>
         </div>
         <div>
           <label htmlFor="payout-reference" className={label}>Reference of the transfer (optional)</label>
@@ -60,7 +61,7 @@ const PayoutForm = ({ teacher, available, onSaved, onClose }) => {
         </div>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">Close</button>
+          <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
           <button type="submit" disabled={saving} className={primary}>{saving ? "Saving..." : "Record the payout"}</button>
         </div>
       </form>
@@ -103,13 +104,13 @@ const TeacherFinance = ({ teacher, onBack }) => {
         <button onClick={() => setPaying(true)} disabled={!data || data.totals.available <= 0} className={primary}>Record a payout</button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {!data && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-16" />}
+      {!data && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-16" />}
       {data && (
         <EarningsStatement
           data={data}
           onRemovePayout={setRemoving}
           action={
-            <button onClick={() => financeApi.exportSalesOf(teacher.id, teacher.name).catch((err) => setError(err?.message || "The file could not be created."))} className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline">
+            <button onClick={() => financeApi.exportSalesOf(teacher.id, teacher.name).catch((err) => setError(err?.message || "The file could not be created."))} className="inline-flex items-center gap-2 text-sm font-semibold text-brand-700 hover:underline">
               <Download className="w-4 h-4" /> Sales as a spreadsheet
             </button>
           }
@@ -148,7 +149,7 @@ const Finance = () => {
 
   if (teacher) {
     return (
-      <div className="max-w-6xl mx-auto">
+      <div>
         <TeacherFinance teacher={teacher} onBack={() => {
           setTeacher(null);
           load();
@@ -158,23 +159,24 @@ const Finance = () => {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6">
-      <div className="inline-flex p-1 rounded-xl bg-slate-200/70">
-        {[["sales", "Sales and payouts"], ["coupons", "Coupons"]].map(([id, text]) => (
-          <button key={id} onClick={() => setTab(id)} aria-pressed={tab === id} className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${tab === id ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"}`}>{text}</button>
-        ))}
+    <div className="space-y-6">
+      <div>
+        <PageHeader title="Finance" description="Sales, what teachers are owed, and discount codes." />
+        <Tabs label="Finance" tabs={[{ id: "sales", label: "Sales and payouts" }, { id: "coupons", label: "Coupons" }]} value={tab} onChange={setTab} />
       </div>
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {tab === "coupons" && <CouponManager courses={courses} allowAll />}
-      {tab === "sales" && !data && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-16" />}
+      {tab === "sales" && !data && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-16" />}
       {tab === "sales" && data && (
         <>
-          <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-            <Figure label="Sales, without refunds" value={formatMoney(data.totals.salesPaise)} hint={`${data.totals.sales} ${data.totals.sales === 1 ? "sale" : "sales"}`} />
-            <Figure label="Platform's share" value={formatMoney(data.totals.commissionPaise)} hint={`${data.commissionPercent}% of new sales, before payment fees`} />
-            <Figure label="Teachers' share" value={formatMoney(data.totals.sharePaise)} />
-            <Figure label="To pay out now" value={formatMoney(data.totals.availablePaise)} hint={`Sales older than ${data.holdDays} days`} />
-          </div>
+          <StatStrip
+            items={[
+              { label: "Sales, without refunds", value: formatMoney(data.totals.salesPaise), detail: `${data.totals.sales} ${data.totals.sales === 1 ? "sale" : "sales"}` },
+              { label: "Platform's share", value: formatMoney(data.totals.commissionPaise), detail: `${data.commissionPercent}% of new sales, before payment fees` },
+              { label: "Teachers' share", value: formatMoney(data.totals.sharePaise) },
+              { label: "To pay out now", value: formatMoney(data.totals.availablePaise), detail: `Sales older than ${data.holdDays} days` },
+            ]}
+          />
           <Panel title="Sales per month"><MonthChart months={data.months} field="salesPaise" label="Sales per month" /></Panel>
           <Panel title="Teachers">
             {data.teachers.length === 0 ? (
@@ -183,13 +185,13 @@ const Finance = () => {
               <Table columns={[{ title: "Teacher" }, { title: "Sales", right: true }, { title: "Share", right: true }, { title: "Paid out", right: true }, { title: "Not ready yet", right: true }, { title: "To pay out", right: true }, { title: "" }]}>
                 {data.teachers.map((item) => (
                   <tr key={item.id} className="text-slate-800">
-                    <Cell><span className="font-semibold">{item.name}</span><span className="block text-xs text-slate-500">{item.email}</span></Cell>
+                    <Cell><span className="font-semibold">{item.name}</span><span className="block text-[0.8125rem] text-slate-500">{item.email}</span></Cell>
                     <Cell right>{formatMoney(item.salesPaise)}</Cell>
                     <Cell right>{formatMoney(item.sharePaise)}</Cell>
                     <Cell right>{formatMoney(item.paidOutPaise)}</Cell>
                     <Cell right>{formatMoney(item.pendingPaise)}</Cell>
-                    <Cell right><span className={item.availablePaise < 0 ? "text-rose-700" : "font-semibold"}>{formatMoney(item.availablePaise)}</span></Cell>
-                    <Cell right><button onClick={() => setTeacher(item)} aria-label={`Open the earnings of ${item.name}`} className="font-semibold text-indigo-700 hover:underline">Open</button></Cell>
+                    <Cell right><span className={item.availablePaise < 0 ? "text-red-700" : "font-semibold"}>{formatMoney(item.availablePaise)}</span></Cell>
+                    <Cell right><button onClick={() => setTeacher(item)} aria-label={`Open the earnings of ${item.name}`} className="font-semibold text-brand-700 hover:underline">Open</button></Cell>
                   </tr>
                 ))}
               </Table>

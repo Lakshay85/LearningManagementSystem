@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { File, FileText, Loader2 } from "lucide-react";
+import { File } from "lucide-react";
+import { EmptyState, Spinner } from "../../components/ui";
 import { getApiBaseUrl } from "../../utils/apiClient";
 
 const DocumentViewer = ({ document, content }) => {
@@ -78,111 +79,34 @@ const DocumentViewer = ({ document, content }) => {
     }
   }, [isOfficeDoc, loading, viewerFailed]);
 
-  // Fallback card for when viewer fails
-  const renderFallbackCard = () => (
-    <div className="flex flex-col items-center justify-center h-full text-center">
-      <div className="bg-white rounded-xl shadow-lg p-8 max-w-md">
-        <File className="w-16 h-16 text-blue-500 mx-auto mb-4" />
-        <h4 className="text-lg font-medium text-gray-900 mb-2">
-          {document?.originalFilename}
-        </h4>
-        <p className="text-gray-500 mb-4">{getDocumentTypeLabel()}</p>
-        <div className="text-sm text-gray-400 mb-4">
-          {document?.fileSize
-            ? `${(document.fileSize / 1024).toFixed(1)} KB`
-            : ""}
-        </div>
-        <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-          <p className="text-sm text-amber-700">
-            📄 This document will be viewable after deployment. For now, please
-            contact your instructor if you need access.
-          </p>
-        </div>
-        <span className="inline-block mt-4 px-3 py-1 bg-gray-100 text-gray-600 text-sm rounded-full">
-          Preview Only - No Editing
-        </span>
-      </div>
-    </div>
+  const fallback = (
+    <EmptyState icon={File} title="This file cannot be shown here" description={`${document?.originalFilename || "The file"} (${getDocumentTypeLabel()}). Ask your teacher for a copy.`} className="py-24" />
   );
+  const showPdf = isPdf && getPdfViewerUrl();
+  const showOffice = isOfficeDoc && getDocumentUrl() && !viewerFailed;
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center justify-between p-4 border-b border-gray-200 bg-white">
-        <div className="flex items-center gap-3">
-          <FileText className="w-6 h-6 text-green-500" />
-          <div>
-            <h3 className="font-semibold text-gray-900">{content.title}</h3>
-            <p className="text-sm text-gray-500">
-              {document?.originalFilename}
-            </p>
-          </div>
-        </div>
-        <span className="px-3 py-1 bg-gray-100 text-gray-600 text-sm rounded-full">
-          Preview Only
-        </span>
+      <div className="px-4 sm:px-6 py-3.5 border-b border-line shrink-0">
+        <h2 className="font-semibold">{content.title}</h2>
+        <p className="text-[0.8125rem] text-slate-500">{document?.originalFilename}</p>
       </div>
-
-      <div className="flex-1 bg-gray-100 p-4 overflow-auto">
-        {isPdf && getPdfViewerUrl() ? (
-          <div className="h-full">
-            {loading && (
-              <div className="flex items-center justify-center h-full">
-                <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-              </div>
-            )}
+      <div className="flex-1 min-h-0 relative bg-slate-100">
+        {!showPdf && !showOffice && fallback}
+        {(showPdf || showOffice) && (
+          <>
+            {loading && <Spinner label="Opening the document" className="absolute inset-0" />}
             <iframe
-              src={getPdfViewerUrl()}
-              className="w-full h-full rounded-lg shadow-lg bg-white"
-              onLoad={() => setLoading(false)}
-              style={{
-                display: loading ? "none" : "block",
-                minHeight: "600px",
-              }}
+              src={showPdf ? getPdfViewerUrl() : getOfficeViewerUrl()}
               title={content.title}
+              onLoad={() => setLoading(false)}
+              onError={() => {
+                setLoading(false);
+                if (!showPdf) setViewerFailed(true);
+              }}
+              className={`w-full h-full min-h-[36rem] bg-white ${loading ? "opacity-0" : ""}`}
             />
-          </div>
-        ) : isOfficeDoc && getDocumentUrl() ? (
-          viewerFailed ? (
-            renderFallbackCard()
-          ) : (
-            <div className="h-full">
-              {loading && (
-                <div className="flex items-center justify-center h-full">
-                  <Loader2 className="w-8 h-8 animate-spin text-indigo-500" />
-                  <p className="ml-3 text-gray-500">
-                    Loading document viewer...
-                  </p>
-                </div>
-              )}
-              <iframe
-                src={getOfficeViewerUrl()}
-                className="w-full h-full rounded-lg shadow-lg bg-white"
-                onLoad={() => setLoading(false)}
-                onError={() => {
-                  setLoading(false);
-                  setViewerFailed(true);
-                }}
-                style={{
-                  display: loading ? "none" : "block",
-                  minHeight: "600px",
-                }}
-                title={content.title}
-              />
-            </div>
-          )
-        ) : (
-          <div className="flex flex-col items-center justify-center h-full text-center">
-            <File className="w-16 h-16 text-gray-400 mb-4" />
-            <h4 className="text-lg font-medium text-gray-900 mb-2">
-              Document Preview
-            </h4>
-            <p className="text-gray-500 mb-2">
-              This document type cannot be previewed in the browser.
-            </p>
-            <p className="text-sm text-gray-400">
-              Preview only - editing is not allowed
-            </p>
-          </div>
+          </>
         )}
       </div>
     </div>

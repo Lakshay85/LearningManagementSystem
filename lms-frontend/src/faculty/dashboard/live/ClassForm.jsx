@@ -3,8 +3,8 @@ import Modal from "../../../components/common/Modal";
 import liveApi from "../../../utils/liveApi";
 import { toDateTimeInput } from "../../../utils/formatTime";
 
-const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500";
-const label = "block text-sm font-semibold text-gray-800 mb-1";
+const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-brand-500";
+const label = "block text-sm font-semibold text-slate-800 mb-1";
 
 /** Weekly dates at the same time of day, also when the clocks change in between */
 const weekly = (start, weeks) =>
@@ -72,7 +72,7 @@ const ClassForm = ({ courses, item, onSaved, onClose }) => {
           <label htmlFor="class-title" className={label}>Title</label>
           <input id="class-title" required maxLength={200} value={form.title} onChange={set("title")} className={input} />
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="class-start" className={label}>Starts</label>
             <input id="class-start" type="datetime-local" required value={form.start} onChange={set("start")} className={input} />
@@ -94,7 +94,7 @@ const ClassForm = ({ courses, item, onSaved, onClose }) => {
         <div>
           <label htmlFor="class-link" className={label}>Meeting link</label>
           <input id="class-link" type="url" required maxLength={1000} placeholder="https://meet.google.com/... or https://zoom.us/j/..." value={form.joinUrl} onChange={set("joinUrl")} className={input} />
-          <p className="text-xs text-gray-500 mt-1">Create the meeting in Zoom, Google Meet or Teams, and paste its link here.</p>
+          <p className="text-[0.8125rem] text-slate-500 mt-1">Create the meeting in Zoom, Google Meet or Teams, and paste its link here.</p>
         </div>
         <div>
           <label htmlFor="class-description" className={label}>Description (optional)</label>
@@ -108,8 +108,8 @@ const ClassForm = ({ courses, item, onSaved, onClose }) => {
         )}
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200">Close</button>
-          <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60">
+          <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
+          <button type="submit" disabled={saving} className="btn btn-primary">
             {saving ? "Saving..." : item ? "Save changes" : "Plan the class"}
           </button>
         </div>

@@ -50,44 +50,44 @@ const Flashcards = ({ courseId, contentId, onDone }) => {
 
   return (
     <div className="max-w-xl mx-auto">
-      <button onClick={onDone} className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 mb-4">
+      <button onClick={onDone} className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 mb-4">
         <ArrowLeft className="w-4 h-4" /> Study
       </button>
       {error && <p role="alert" className="text-sm text-red-700 mb-4">{error}</p>}
-      {!queue && !error && <Loader2 aria-label="Loading cards" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-16" />}
+      {!queue && !error && <Loader2 aria-label="Loading cards" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-16" />}
       {queue && !card && (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 text-center">
-          <p className="text-lg font-bold text-gray-900">{total ? "Done for now" : "Nothing to study right now"}</p>
-          <p className="text-sm text-gray-500 mt-1 mb-6">
+        <div className="card p-10 text-center">
+          <p className="text-lg font-bold text-slate-900">{total ? "Done for now" : "Nothing to study right now"}</p>
+          <p className="text-sm text-slate-500 mt-1 mb-6">
             {total ? "The cards come back in a day or more, just before you would forget them." : "Your cards come back when it is time to repeat them."}
           </p>
-          <button onClick={onDone} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">
-            Back to Study
+          <button onClick={onDone} className="btn btn-primary">
+            Back to study
           </button>
         </div>
       )}
       {card && (
         <>
-          <p className="text-sm text-gray-500 mb-3" aria-live="polite">
+          <p className="text-sm text-slate-500 mb-3" aria-live="polite">
             {total - queue.length} of {total} done
           </p>
-          <article className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8 min-h-64 flex flex-col">
-            <p className="text-xs font-semibold text-indigo-700">{card.lessonTitle}</p>
-            <p className="text-xl font-bold text-gray-900 mt-3">{card.front}</p>
-            {isOpen && <p className="text-base text-gray-800 mt-5 pt-5 border-t border-gray-100" aria-live="polite">{card.back}</p>}
+          <article className="card p-8 min-h-64 flex flex-col">
+            <p className="text-xs font-semibold text-brand-700">{card.lessonTitle}</p>
+            <p className="text-xl font-bold text-slate-900 mt-3">{card.front}</p>
+            {isOpen && <p className="text-base text-slate-800 mt-5 pt-5 border-t border-slate-100" aria-live="polite">{card.back}</p>}
           </article>
           <div className="flex gap-3 mt-5">
             {isOpen ? (
               <>
-                <button onClick={() => answer(false)} className="flex-1 px-5 py-3 rounded-xl text-sm font-semibold text-gray-800 bg-white border border-gray-300 hover:bg-gray-50">
+                <button onClick={() => answer(false)} className="btn btn-secondary flex-1">
                   Not yet
                 </button>
-                <button onClick={() => answer(true)} className="flex-1 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800">
+                <button onClick={() => answer(true)} className="btn btn-primary flex-1">
                   I knew it
                 </button>
               </>
             ) : (
-              <button onClick={() => setIsOpen(true)} className="flex-1 px-5 py-3 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">
+              <button onClick={() => setIsOpen(true)} className="btn btn-primary flex-1">
                 Show the answer
               </button>
             )}

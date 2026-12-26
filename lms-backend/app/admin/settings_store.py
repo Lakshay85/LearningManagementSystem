@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.models import SystemSetting
 
 DEFAULT_SYSTEM_SETTINGS = {
-    "platformName": {"value": "Antigravity LMS", "description": "Platform brand name"},
     "allowRegistrations": {"value": True, "description": "Allow public self-registration"},
     "requireFacultyApproval": {"value": True, "description": "New faculty accounts wait for admin approval"},
     "enableQuizAI": {"value": True, "description": "Enable AI-powered quiz question generation"},

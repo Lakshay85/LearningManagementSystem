@@ -7,12 +7,13 @@ Each phase ends with passing tests and a working app before the next one starts.
 |---|---|---|
 | 1 | Security and bug fixes | Done |
 | 2 | Progress tracking and real dashboards | Done |
-| 3 | Certificates, reviews, previews, quiz upgrades | Done |
+| 3 | Reviews, previews, quiz upgrades | Done |
 | 4 | Accounts and email | Done |
 | 5 | Assignments and discussions | Done |
 | 6 | AI for videos and study tools | Done |
 | 7 | Parent portal, live classes, calendar | Done |
 | 8 | Coupons and faculty earnings | Done |
+| 9 | One interface for all roles | Done |
 
 ## Phase 1: security and bug fixes
 
@@ -55,18 +56,17 @@ Bugs
 How completion works: a course is its lessons plus its published quizzes. A video is done at 90%, other lessons
 when marked, a quiz when submitted. A finished course stays finished if lessons are added later.
 
-## Phase 3: certificates, reviews, previews, quiz upgrades
+## Phase 3: reviews, previews, quiz upgrades
 - [x] Dates: everything is stored in UTC and shown in the viewer's own time
 - [x] Quiz time limits kept by the server, answers saved while working, automatic hand-in at zero
 - [x] Retakes until a quiz is passed or the attempts run out; the best score counts
 - [x] Shuffled questions and options
-- [x] Certificates with a public page to verify, print or save as PDF
 - [x] Ratings and reviews from enrolled students
 - [x] Free lesson previews, switched on per lesson by the teacher
 - [x] Changed lesson titles are now saved when a course is edited
 
-Rules: the correct answers appear only when no retake is possible. A certificate needs the course finished and
-every published quiz passed. A refund withdraws it.
+Rules: the correct answers appear only when no retake is possible. Certificates were part of this phase and were
+removed later (migration 0010).
 
 ## Phase 4: accounts and email
 - [x] Email over SMTP (Gmail, Brevo, Resend and others); saved to a local folder until it is set up
@@ -100,6 +100,7 @@ enrolled can finish the course only after the teacher moves the date or accepts 
 - [x] Video transcripts through Groq, made part by part; at Groq's limit they pause and go on by themselves
 - [x] Transcript next to the video with search, captions, and a click to jump to any sentence
 - [x] The AI tutor also knows videos and text lessons, and links its answers to the lesson and the moment
+- [x] The AI tutor remembers the chat: it understands "explain the second one more simply", also in long chats
 - [x] Summaries and flashcards written by AI, checked and published by the teacher
 - [x] Flashcards come back after growing pauses; the dashboard shows what is due
 - [x] Practice questions about what a student got wrong; the AI solves each one again before it is shown
@@ -131,6 +132,16 @@ Messages never contain a time of day, because the server does not know the reade
 
 The app moves no money to teachers. An administrator sends it, for example by bank transfer, and writes it down.
 Fees of the payment provider are carried by the platform. Bank details of teachers are not stored.
+
+## Phase 9: one interface for all roles
+- [x] One set of colours, type, corners and spacing, and shared parts for buttons, cards, tables, dialogs and messages
+- [x] The same frame for students, teachers, parents and administrators, with a menu that also works on phones
+- [x] Search with Ctrl K that jumps to any page or course
+- [x] Light, dark, or like the device; it replaces the eleven colour themes that only teachers had
+- [x] A page for every course in the catalogue instead of a pop-up, and drawn covers for courses without a picture
+- [x] One library for all files of a teacher; it replaces four pages, and videos can be edited there
+- [x] The public pages describe only what the platform does
+- [x] Certificates removed, with their table (migration 0010) and the platform name setting, which only they used
 
 ## Decisions needed later
 - Email: an SMTP account, before real users can reset their password (see `lms-backend/.env.example`)

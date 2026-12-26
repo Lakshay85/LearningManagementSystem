@@ -8,7 +8,10 @@ import {
   deleteChatSession,
 } from "../../utils/rag";
 import AnswerText from "./AnswerText";
-import "./ChatInterface.css";
+import { ArrowUp, History, Loader2, Square, SquarePen, Trash2, X } from "lucide-react";
+import { EmptyState, IconButton, Notice } from "../../components/ui";
+
+const STARTERS = ["What are the main ideas of this course?", "Explain a difficult idea with an everyday example"];
 
 /**
  * Chat interface component for RAG-based Q&A
@@ -33,7 +36,7 @@ export default function ChatInterface({
   const [isLoading, setIsLoading] = useState(false);
   const [streamingStatus, setStreamingStatus] = useState("");
   const [error, setError] = useState(null);
-  const [showSessions, setShowSessions] = useState(true);
+  const [showSessions, setShowSessions] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [sessionToDelete, setSessionToDelete] = useState(null);
   const messagesEndRef = useRef(null);
@@ -59,7 +62,7 @@ export default function ChatInterface({
       setSessions(response.data || []);
     } catch (err) {
       console.error("Failed to load sessions:", err);
-      setError("Failed to load chat history");
+      setError("Your earlier chats could not be loaded.");
     }
   };
 
@@ -81,7 +84,7 @@ export default function ChatInterface({
       setShowSessions(false);
     } catch (err) {
       console.error("Failed to load session:", err);
-      setError("Failed to load chat session");
+      setError("This chat could not be loaded.");
     } finally {
       setIsLoading(false);
     }
@@ -114,7 +117,7 @@ export default function ChatInterface({
       }
     } catch (err) {
       console.error("Failed to delete session:", err);
-      setError("Failed to delete chat");
+      setError("The chat could not be deleted.");
     } finally {
       setDeleteModalOpen(false);
       setSessionToDelete(null);
@@ -141,11 +144,13 @@ export default function ChatInterface({
     }
   };
 
-  const handleSendMessage = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || isLoading) return;
+  const handleSendMessage = (event) => {
+    event.preventDefault();
+    ask(input.trim());
+  };
 
-    const userMessage = input.trim();
+  const ask = async (userMessage) => {
+    if (!userMessage || isLoading) return;
     setInput("");
 
     // Add user message to UI immediately
@@ -210,7 +215,7 @@ export default function ChatInterface({
         },
         onError: (err) => {
           console.error("Streaming error:", err);
-          setError(err.message || "Failed to get AI response");
+          setError(err.message || "The tutor could not answer. Please try again.");
           // Remove the empty assistant message on error
           setMessages((prev) => prev.filter((m) => m.id !== assistantId));
           setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
@@ -235,7 +240,7 @@ export default function ChatInterface({
       });
     } catch (err) {
       console.error("Failed to get response:", err);
-      setError(err.message || "Failed to get AI response");
+      setError(err.message || "The tutor could not answer. Please try again.");
       // Remove user message on error
       setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
       setMessages((prev) => prev.filter((m) => m.id !== assistantId));
@@ -255,135 +260,73 @@ export default function ChatInterface({
   if (!isOpen) return null;
 
   return (
-    <div className="chat-interface">
-
-      <div className="chat-header">
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          {!showSessions && (
-            <button
-              className="chat-btn chat-btn-secondary"
-              onClick={handleBackToSessions}
-            >
-              ← Back
-            </button>
-          )}
-          <h3>
-            {activeSession?.title ||
-              (courseName ? `Chat - ${courseName}` : "AI Assistant")}
-          </h3>
-        </div>
-        <div className="chat-header-buttons">
-          <button className="chat-btn chat-btn-primary" onClick={handleNewChat}>
-            + New Chat
-          </button>
-          {onClose && (
-            <button className="chat-btn chat-btn-secondary" onClick={onClose}>
-              ✕
-            </button>
-          )}
-        </div>
-      </div>
-
-      {error && <div className="error-message">{error}</div>}
+    <section aria-label="AI tutor" className="h-full flex flex-col">
+      <header className="flex items-center gap-1 h-12 pl-4 pr-2 shrink-0 border-b border-line">
+        <h2 className="flex-1 min-w-0 text-sm font-semibold truncate">{showSessions ? "Earlier chats" : activeSession?.title || "AI tutor"}</h2>
+        {!showSessions && <IconButton label="Earlier chats" icon={History} onClick={handleBackToSessions} />}
+        {(showSessions || messages.length > 0) && <IconButton label="New chat" icon={SquarePen} onClick={handleNewChat} disabled={isLoading} />}
+        {onClose && <IconButton label="Close the tutor" icon={X} onClick={onClose} />}
+      </header>
 
       {showSessions ? (
-        <div className="sessions-list">
-          {sessions.length === 0 ? (
-            <div className="empty-state">
-              <div className="empty-state-icon">💬</div>
-              <h4>No conversations yet</h4>
-              <p>
-                Start a new chat to ask questions about your course materials
-              </p>
-              {/* <button
-                className="chat-btn chat-btn-primary"
-                onClick={handleNewChat}
-                style={{ marginTop: "16px" }}
-              >
-                Start New Chat
-              </button> */}
-            </div>
-          ) : (
-            sessions.map((session) => (
-              <div
-                key={session.id}
-                className="session-item"
-                onClick={() => loadSession(session.id)}
-              >
-                <span className="session-title">{session.title}</span>
-                <span className="session-date">
-                  {new Date(session.lastActivityAt).toLocaleDateString()}
-                </span>
-                <button
-                  className="chat-btn chat-btn-danger"
-                  onClick={(e) => handleDeleteSession(session.id, e)}
-                >
-                  🗑
+        <div className="flex-1 overflow-y-auto p-2">
+          {sessions.length === 0 && <EmptyState icon={History} title="No earlier chats" description="Your questions about this course are kept here." />}
+          <ul>
+            {sessions.map((session) => (
+              <li key={session.id} className="group flex items-center rounded-lg hover:bg-slate-50">
+                <button onClick={() => loadSession(session.id)} className="flex-1 min-w-0 px-3 py-2.5 text-left">
+                  <span className="block text-sm font-medium text-slate-900 truncate">{session.title}</span>
+                  <span className="block text-xs text-slate-500">{new Date(session.lastActivityAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span>
                 </button>
-              </div>
-            ))
-          )}
+                <IconButton label={`Delete the chat ${session.title}`} icon={Trash2} onClick={(event) => handleDeleteSession(session.id, event)} className="mr-1.5" />
+              </li>
+            ))}
+          </ul>
         </div>
       ) : (
         <>
-          <div className="messages-container">
-            {messages.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-state-icon">🤖</div>
-                <h4>Ask me anything!</h4>
-                <p>I can help answer questions about your course materials</p>
-              </div>
-            ) : (
-              messages.map((msg) => (
-                <div key={msg.id} className={`message message-${msg.role}`}>
-                  {msg.role === "assistant" ? (
-                    <AnswerText text={msg.content} sources={msg.sources} isStreaming={msg.isStreaming} onOpenSource={onOpenSource} />
-                  ) : (
-                    <div className="message-content">{msg.content}</div>
-                  )}
-                </div>
-              ))
-            )}
-            {isLoading && (
-              <div className="loading-indicator">
-                <div className="loading-dots">
-                  <div className="loading-dot"></div>
-                  <div className="loading-dot"></div>
-                  <div className="loading-dot"></div>
-                </div>
-                <span>{streamingStatus || "AI is thinking..."}</span>
+          <div className="flex-1 overflow-y-auto px-4 py-5">
+            {messages.length === 0 && !isLoading && (
+              <div className="min-h-full flex flex-col justify-end">
+                <p className="text-lg font-semibold">What would you like to understand?</p>
+                <p className="mt-1.5 text-sm text-slate-600 text-pretty">I answer from the lessons of {courseName || "your courses"} and show you where I found it. You can ask follow-up questions too.</p>
+                <ul className="mt-5 space-y-2">
+                  {STARTERS.map((question) => (
+                    <li key={question}><button onClick={() => ask(question)} className="w-full px-3.5 py-2.5 rounded-lg border border-line text-left text-sm text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors">{question}</button></li>
+                  ))}
+                </ul>
               </div>
             )}
+            <div className="space-y-5" aria-live="polite">
+              {messages.map((msg) =>
+                msg.role === "assistant" ? (
+                  <AnswerText key={msg.id} text={msg.content} sources={msg.sources} isStreaming={msg.isStreaming} onOpenSource={onOpenSource} />
+                ) : (
+                  <p key={msg.id} className="ml-auto w-fit max-w-[88%] px-3.5 py-2 rounded-2xl rounded-br-md bg-[#224bd4] text-white text-[0.9375rem] whitespace-pre-wrap break-words">{msg.content}</p>
+                )
+              )}
+              {isLoading && <p className="flex items-center gap-2 text-sm text-slate-500"><Loader2 className="w-4 h-4 animate-spin text-brand-600" aria-hidden="true" /> {streamingStatus || "Thinking"}</p>}
+            </div>
             <div ref={messagesEndRef} />
           </div>
-
-          <div className="chat-input-container">
-            <form className="chat-input-form" onSubmit={handleSendMessage}>
-              <input
-                type="text"
-                className="chat-input"
+          <div className="shrink-0 p-3 border-t border-line">
+            {error && <Notice className="mb-3">{error}</Notice>}
+            <form onSubmit={handleSendMessage} className="flex items-end gap-2">
+              <textarea
+                rows={1}
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask a question about the course..."
-                disabled={isLoading}
+                onChange={(event) => setInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) handleSendMessage(event);
+                }}
+                aria-label="Your question"
+                placeholder="Ask about this course"
+                className="input flex-1 min-h-10 max-h-36 resize-none field-sizing-content"
               />
               {isLoading ? (
-                <button
-                  type="button"
-                  className="stop-btn"
-                  onClick={handleStop}
-                  title="Stop generating"
-                >
-                  <div className="stop-icon"></div>
-                </button>
+                <button type="button" onClick={handleStop} aria-label="Stop the answer" title="Stop" className="btn btn-secondary btn-icon h-10! w-10!"><Square className="fill-current" /></button>
               ) : (
-                <button
-                  type="submit"
-                  className="send-btn"
-                  disabled={!input.trim()}
-                >
-                  Send
-                </button>
+                <button type="submit" disabled={!input.trim()} aria-label="Send" title="Send" className="btn btn-primary btn-icon h-10! w-10!"><ArrowUp /></button>
               )}
             </form>
           </div>
@@ -393,11 +336,11 @@ export default function ChatInterface({
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
         onConfirm={confirmDeleteSession}
-        title="Delete Chat"
-        message="Are you sure you want to delete this chat session? This action cannot be undone."
+        title="Delete this chat?"
+        message="Its questions and answers are removed for good."
         confirmText="Delete"
-        isDanger={true}
+        isDanger
       />
-    </div>
+    </section>
   );
 }

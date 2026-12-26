@@ -5,8 +5,8 @@ import { formatDateTime } from "../../../utils/formatTime";
 import Flashcards from "./Flashcards";
 import Practice from "./Practice";
 
-const primary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60";
-const secondary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60";
+const primary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-brand-600 hover:bg-brand-700 disabled:opacity-60";
+const secondary = "px-5 py-2.5 rounded-xl text-sm font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 disabled:opacity-60";
 
 /**
  * Flashcards and practice questions of a course.
@@ -59,7 +59,7 @@ const CourseStudy = ({ courseId, initialCards = null, onOpenSource }) => {
     return error ? (
       <p role="alert" className="text-sm text-red-700 text-center py-12">{error}</p>
     ) : (
-      <Loader2 aria-label="Loading" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-16" />
+      <Loader2 aria-label="Loading" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-16" />
     );
   }
 
@@ -68,11 +68,11 @@ const CourseStudy = ({ courseId, initialCards = null, onOpenSource }) => {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
+      <section className="card p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-gray-900">Flashcards</h2>
-            <p className="text-sm text-gray-500 mt-0.5">
+            <h2 className="text-lg font-bold text-slate-900">Flashcards</h2>
+            <p className="text-sm text-slate-500 mt-0.5">
               {lessons.length === 0
                 ? "Your teacher has not published any yet."
                 : due > 0
@@ -83,18 +83,18 @@ const CourseStudy = ({ courseId, initialCards = null, onOpenSource }) => {
           {due > 0 && <button onClick={() => setCardsOf("all")} className={primary}>Study {Math.min(due, 20)} cards</button>}
         </div>
         {lessons.length > 0 && (
-          <ul className="mt-4 divide-y divide-gray-100">
+          <ul className="mt-4 divide-y divide-slate-100">
             {lessons.map((lesson) => (
               <li key={lesson.contentId} className="py-3 flex items-center justify-between gap-4 text-sm">
                 <span className="min-w-0">
-                  <span className="block font-medium text-gray-900 truncate">{lesson.title}</span>
-                  <span className="block text-xs text-gray-500">
+                  <span className="block font-medium text-slate-900 truncate">{lesson.title}</span>
+                  <span className="block text-xs text-slate-500">
                     {lesson.cards} {lesson.cards === 1 ? "card" : "cards"}
                     {lesson.nextAt && `, next ${formatDateTime(lesson.nextAt)}`}
                   </span>
                 </span>
                 {lesson.due > 0 && (
-                  <button onClick={() => setCardsOf(lesson.contentId)} className="font-semibold text-indigo-700 hover:underline shrink-0">
+                  <button onClick={() => setCardsOf(lesson.contentId)} className="font-semibold text-brand-700 hover:underline shrink-0">
                     Study {lesson.due}
                   </button>
                 )}
@@ -104,20 +104,20 @@ const CourseStudy = ({ courseId, initialCards = null, onOpenSource }) => {
         )}
       </section>
 
-      <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6">
-        <h2 className="text-lg font-bold text-gray-900">Practice questions</h2>
-        <p className="text-sm text-gray-500 mt-0.5">New questions written for you by AI. They have no grade, and AI makes mistakes: if one looks wrong, ask your teacher.</p>
+      <section className="card p-6">
+        <h2 className="text-lg font-bold text-slate-900">Practice questions</h2>
+        <p className="text-sm text-slate-500 mt-0.5">New questions written for you by AI. They have no grade, and AI makes mistakes: if one looks wrong, ask your teacher.</p>
         {practice.missed.length > 0 && (
           <div className="mt-4">
-            <p className="text-sm font-medium text-gray-900">You got these wrong in quizzes:</p>
+            <p className="text-sm font-medium text-slate-900">You got these wrong in quizzes:</p>
             <ul className="mt-2 space-y-1.5">
               {practice.missed.slice(0, 5).map((item) => (
-                <li key={item.questionText} className="text-sm text-gray-700 pl-3 border-l-2 border-amber-300">
-                  {item.questionText} <span className="text-gray-500">({item.quizTitle})</span>
+                <li key={item.questionText} className="text-sm text-slate-700 pl-3 border-l-2 border-amber-300">
+                  {item.questionText} <span className="text-slate-500">({item.quizTitle})</span>
                 </li>
               ))}
             </ul>
-            {practice.missed.length > 5 && <p className="text-xs text-gray-500 mt-2">and {practice.missed.length - 5} more</p>}
+            {practice.missed.length > 5 && <p className="text-xs text-slate-500 mt-2">and {practice.missed.length - 5} more</p>}
           </div>
         )}
         <div className="flex flex-wrap gap-3 mt-5">
@@ -136,7 +136,7 @@ const CourseStudy = ({ courseId, initialCards = null, onOpenSource }) => {
           </button>
         </div>
         {practice.openQuizzes > 0 && (
-          <p className="text-xs text-gray-500 mt-4">
+          <p className="text-xs text-slate-500 mt-4">
             Mistakes from quizzes you can still take are not listed, because practising them would give away the answers.
           </p>
         )}

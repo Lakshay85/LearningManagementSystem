@@ -9,6 +9,7 @@ from app.config import settings
 from app.database import AsyncSessionLocal
 from app.rag.db_service import rag_db_service
 from app.chat.service import chat_memory_service
+from app.rag import conversation
 from app.rag import sources as answer_sources
 from app.rag.ingestion.embedder import Embedder
 from app.rag.structure.smart_retriever import SmartRetriever
@@ -16,8 +17,7 @@ from app.llm.providers import LLMProviderManager, UsageTracker, TokenUsage
 
 from app.intent.service import (
     intent_detection_service,
-    response_generator_service,
-    conversation_context_service
+    response_generator_service
 )
 from app.intent.types import (
     QueryIntent,
@@ -64,7 +64,7 @@ class RagStreamingService:
         self.use_intent_detection = os.getenv("USE_INTENT_DETECTION", "true").lower() != "false"
         self.intent_detector = intent_detection_service
         self.response_generator = response_generator_service
-        self.context_service = conversation_context_service
+        self._tasks = set()
 
         print("🚀 RAG Streaming Service initialized")
 
@@ -99,6 +99,8 @@ class RagStreamingService:
             print("🔍 RAG Streaming Query Started")
             print(f"📝 Query: \"{query}\"")
 
+            earlier = await conversation.before(self.chat_memory, session_id)
+
             # Persist user message
             if session_id:
                 try:
@@ -114,9 +116,14 @@ class RagStreamingService:
             # Step 1: Intent Detection
             yield format_sse("status", {"message": "Analyzing your question..."})
 
+            # In a running conversation, "explain that more simply" has to become a complete question first
+            question = await conversation.complete_question(self.llm_manager, earlier, query) if earlier else None
+            if question:
+                print(f"💬 In full: \"{question}\"")
+
             if self.use_intent_detection and self.intent_detector:
                 try:
-                    intent_res = await self.intent_detector.classify_intent(query, session_id)
+                    intent_res = await self.intent_detector.classify_intent(question or query)
                     intent = intent_res.get("intent")
                     print(f"🎯 Intent: {intent}")
 
@@ -125,8 +132,7 @@ class RagStreamingService:
 
                         response = await self.response_generator.generate_response(
                             intent=QueryIntent(intent),
-                            query=query,
-                            session_id=session_id
+                            query=query
                         )
 
                         for char in response:
@@ -144,10 +150,12 @@ class RagStreamingService:
             # Step 2: Query Refinement
             yield format_sse("status", {"message": "Refining query for better results..."})
 
-            refined_query = query
+            refined_query = question or query
             query_words = len(query.strip().split())
 
-            if query_words >= self.min_query_words_for_refinement:
+            if earlier and not question:
+                refined_query = f"{earlier.last_question} {query}"
+            elif not earlier and query_words >= self.min_query_words_for_refinement:
                 try:
                     refined_query = await self.refining_query(query)
                     print(f"🔧 Refined: \"{refined_query}\"")
@@ -180,7 +188,7 @@ class RagStreamingService:
                 return
 
             # Step 4: Build Context
-            context, sources = await answer_sources.number(retrieval_res.chunks)
+            context, sources = await answer_sources.number(retrieval_res.chunks, reserved=len(earlier.text) if earlier else 0)
 
             if len(context) < self.min_context_length:
                 short_ctx = "I don't have enough information to answer this question. Please consult your teacher."
@@ -195,7 +203,7 @@ class RagStreamingService:
 
             # Step 5: Stream LLM Response
             yield format_sse("status", {"message": "Generating response..."})
-            prompt = answer_sources.build_prompt(query, context)
+            prompt = answer_sources.build_prompt(query, context, earlier.text if earlier else "", question)
             print("📝 Starting streaming generation...")
 
             async for chunk in self.llm_manager.generate_stream(prompt):
@@ -248,7 +256,9 @@ class RagStreamingService:
             )
             print(f"💾 Assistant message saved to session: {session_id}")
             
-            asyncio.create_task(self.trigger_summarization_if_needed(session_id))
+            task = asyncio.create_task(self.trigger_summarization_if_needed(session_id))
+            self._tasks.add(task)  # or it could be thrown away before it is done
+            task.add_done_callback(self._tasks.discard)
         except Exception as err:
             print(f"⚠️ Failed to save assistant message: {str(err)}")
 
@@ -264,18 +274,10 @@ class RagStreamingService:
 
             print(f"📊 Generating conversation summary for session {session_id} ({msg_cnt} messages)")
 
-            messages = await self.chat_memory.get_session_messages(session_id, 50)
-            existing_summary = session.summary if hasattr(session, "summary") else session.get("summary", "")
-
-            formatted = []
-            for m in messages:
-                role_val = m.role if hasattr(m, "role") else m.get("role", "")
-                if role_val != "system":
-                    lbl = "Student" if role_val == "user" else "Assistant"
-                    content_val = m.content if hasattr(m, "content") else m.get("content", "")
-                    formatted.append(f"{lbl}: {content_val}")
-
-            conv_text = "\n".join(formatted)
+            # The messages since the last summary; what came before is in that summary
+            messages = await self.chat_memory.get_recent_messages(session_id, self.summary_interval)
+            existing_summary = session.summary
+            conv_text = "\n".join(conversation.transcript(messages))
 
             summary_prompt = f"""You are a conversation summarizer for a Learning Management System.
 

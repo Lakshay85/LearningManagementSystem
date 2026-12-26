@@ -48,10 +48,10 @@ const LessonQuestions = ({ contentId }) => {
         }}
       />
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {!data && !error && <Loader2 aria-label="Loading questions" className="w-6 h-6 text-indigo-600 animate-spin mx-auto" />}
-      {data?.questions.length === 0 && <p className="text-sm text-gray-500">No questions yet.</p>}
+      {!data && !error && <Loader2 aria-label="Loading questions" className="w-6 h-6 text-brand-600 animate-spin mx-auto" />}
+      {data?.questions.length === 0 && <p className="text-sm text-slate-500">No questions yet.</p>}
       {data?.questions.map((question) => (
-        <div key={question.id} className="border-t border-gray-100 pt-4">
+        <div key={question.id} className="border-t border-slate-100 pt-4">
           <QuestionThread
             question={question}
             contentId={contentId}
@@ -66,7 +66,7 @@ const LessonQuestions = ({ contentId }) => {
         </div>
       ))}
       {data?.hasMore && (
-        <button onClick={loadMore} className="text-sm font-semibold text-indigo-700 hover:underline">Show older questions</button>
+        <button onClick={loadMore} className="text-sm font-semibold text-brand-700 hover:underline">Show older questions</button>
       )}
     </div>
   );

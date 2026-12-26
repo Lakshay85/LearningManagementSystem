@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { Button, Notice, Spinner } from "../../components/ui";
 import studentApi from "../../utils/studentApi";
 import QuizAttempt from "../components/quiz/QuizAttempt";
 import QuizOverview from "../components/quiz/QuizOverview";
@@ -39,31 +39,17 @@ export default function Quiz({ quizId, onComplete, onBack }) {
 
   if (error) {
     return (
-      <div role="alert" className="max-w-xl mx-auto p-8 my-8 bg-white rounded-3xl border border-gray-100 shadow-sm text-center">
-        <AlertCircle className="w-10 h-10 text-rose-500 mx-auto mb-3" />
-        <p className="text-sm text-gray-700 mb-5">{error}</p>
-        <div className="flex justify-center gap-3">
-          {onBack && (
-            <button onClick={onBack} className="px-5 py-2 text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-xl">
-              Go back
-            </button>
-          )}
-          <button onClick={load} className="px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl">
-            Try again
-          </button>
+      <div className="max-w-xl mx-auto py-10">
+        <Notice>{error}</Notice>
+        <div className="flex gap-2 mt-4">
+          {onBack && <Button onClick={onBack}>Go back</Button>}
+          <Button variant="primary" onClick={load}>Try again</Button>
         </div>
       </div>
     );
   }
 
-  if (!quiz) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[400px]">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
-        <p className="text-sm text-gray-500">Loading quiz...</p>
-      </div>
-    );
-  }
+  if (!quiz) return <Spinner label="Loading the quiz" />;
 
   if (quiz.attempt) {
     return (

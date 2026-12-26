@@ -18,12 +18,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.clock import to_iso, utcnow
-from app.certificates import service as certificates
 from app.courses.access import ENROLLED_STATUSES, is_enrolled, parse_id
 from app.live.service import next_classes
 from app.models.enums import ContentType, EnrollmentStatus, QuizStatus
 from app.models.models import (
-    Assignment, AssignmentSubmission, Certificate, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, Flashcard,
+    Assignment, AssignmentSubmission, ContentProgress, Course, CourseContent, CourseEnrollment, CourseSection, Flashcard,
     FlashcardReview, LearningActivity, LessonSummary,
     Quiz, QuizSubmission, Video,
 )
@@ -81,8 +80,7 @@ async def _course_items(db: AsyncSession, enrollment: CourseEnrollment) -> Dict[
 
 
 async def refresh_course(db: AsyncSession, course_id: UUID, student_id: UUID) -> tuple:
-    """Recalculate the stored percentage, and issue the certificate once it is earned.
-    Finishing is permanent: later lessons do not undo it."""
+    """Recalculate the stored percentage. Finishing is permanent: later lessons do not undo it."""
     enrollment = (await db.execute(
         select(CourseEnrollment).where(and_(
             CourseEnrollment.courseId == course_id, CourseEnrollment.studentId == student_id,
@@ -98,9 +96,6 @@ async def refresh_course(db: AsyncSession, course_id: UUID, student_id: UUID) ->
             enrollment.status = EnrollmentStatus.COMPLETED.value
             enrollment.completedAt = enrollment.completedAt or utcnow()
             await db.flush()
-    items["certificate"] = None
-    if enrollment.status == EnrollmentStatus.COMPLETED.value:
-        items["certificate"] = await certificates.for_finished_course(db, course_id, student_id)
     return enrollment, items
 
 
@@ -117,8 +112,6 @@ def _course_state(enrollment: CourseEnrollment, items: Dict[str, Any]) -> Dict[s
         "lessons": {str(p.contentId): {"positionSeconds": p.positionSeconds, "completed": p.completedAt is not None}
                     for p in items["viewed"]},
         "completedQuizIds": sorted(str(q) for q in items["submitted"]),
-        "certificateCode": (items["certificate"] or {}).get("code"),
-        "quizzesToPass": (items["certificate"] or {}).get("quizzesToPass", []),
         "lastContentId": next((str(p.contentId) for p in items["viewed"] if p.lastViewedAt), None),
     }
 
@@ -270,8 +263,6 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
     best = (select(func.max(QuizSubmission.score).label("score")).where(QuizSubmission.studentId == student_id)
             .group_by(QuizSubmission.quizId).subquery())
     quizzes, average = (await db.execute(select(func.count(), func.avg(best.c.score)).select_from(best))).one()
-    codes = dict((await db.execute(select(Certificate.courseId, Certificate.code).where(
-        Certificate.studentId == student_id, Certificate.revokedAt.is_(None)))).all())
 
     resume = None
     active = [e for e in enrollments if e.status == EnrollmentStatus.ACTIVE.value]
@@ -300,7 +291,7 @@ async def student_dashboard(db: AsyncSession, user_id: str) -> Dict[str, Any]:
         "courses": [{
             "courseId": str(e.courseId), "title": e.course.title,
             "instructor": f"{e.course.instructor.firstName} {e.course.instructor.lastName}",
-            "progress": float(e.progress or 0), "status": e.status, "certificateCode": codes.get(e.courseId),
+            "progress": float(e.progress or 0), "status": e.status,
         } for e in enrollments],
     }
 

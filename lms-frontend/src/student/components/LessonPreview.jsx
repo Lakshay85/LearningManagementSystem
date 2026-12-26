@@ -17,7 +17,7 @@ const LessonPreview = ({ lesson, onClose }) => {
       .catch((err) => setError(err?.message || "The preview could not be loaded."));
   }, [lesson.id]);
 
-  let body = <Loader2 aria-label="Loading preview" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-12" />;
+  let body = <Loader2 aria-label="Loading preview" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-12" />;
   if (error) {
     body = <p role="alert" className="text-sm text-red-700">{error}</p>;
   } else if (content?.videoId) {
@@ -36,7 +36,7 @@ const LessonPreview = ({ lesson, onClose }) => {
       </div>
     );
   } else if (content) {
-    body = <p className="text-gray-800 whitespace-pre-wrap">{content.textContent || "This lesson is empty."}</p>;
+    body = <p className="text-slate-800 whitespace-pre-wrap">{content.textContent || "This lesson is empty."}</p>;
   }
 
   return (

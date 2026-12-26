@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CalendarPlus, CheckCircle, ChevronLeft, ChevronRight, NotebookPen, Video } from "lucide-react";
+import { Button, IconButton } from "../ui";
 import liveApi from "../../utils/liveApi";
 import { formatClock } from "../../utils/formatTime";
 import ClassLinks from "./ClassLinks";
@@ -18,8 +19,8 @@ const daysOf = (month) => {
 };
 
 const chipStyle = (event) => {
-  if (event.isCancelled) return "bg-gray-100 text-gray-500 line-through";
-  return event.kind === "class" ? "bg-indigo-100 text-indigo-900" : "bg-amber-100 text-amber-900";
+  if (event.isCancelled) return "bg-slate-100 text-slate-500 line-through";
+  return event.kind === "class" ? "bg-brand-100 text-brand-900" : "bg-amber-100 text-amber-900";
 };
 
 const EventRow = ({ event, onManage, readOnly }) => {
@@ -27,20 +28,20 @@ const EventRow = ({ event, onManage, readOnly }) => {
   const Icon = isClass ? Video : NotebookPen;
   return (
     <li className="py-4 flex gap-3">
-      <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${isClass ? "text-indigo-600" : "text-amber-600"}`} aria-hidden="true" />
+      <Icon className={`w-5 h-5 mt-0.5 shrink-0 ${isClass ? "text-brand-600" : "text-amber-600"}`} aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className={`text-sm font-semibold text-gray-900 ${event.isCancelled ? "line-through" : ""}`}>{event.title}</p>
-        <p className="text-xs text-gray-500 mt-0.5">
+        <p className={`text-sm font-semibold text-slate-900 ${event.isCancelled ? "line-through" : ""}`}>{event.title}</p>
+        <p className="text-xs text-slate-500 mt-0.5">
           {isClass ? `${formatClock(event.startsAt)} to ${formatClock(event.endsAt)}` : `Due at ${formatClock(event.startsAt)}`}, {event.courseTitle}
         </p>
-        {event.children && <p className="text-xs font-medium text-gray-700 mt-0.5">{event.children.join(", ")}</p>}
-        {event.description && <p className="text-sm text-gray-700 mt-2 whitespace-pre-wrap break-words">{event.description}</p>}
+        {event.children && <p className="text-xs font-medium text-slate-700 mt-0.5">{event.children.join(", ")}</p>}
+        {event.description && <p className="text-sm text-slate-700 mt-2 whitespace-pre-wrap break-words">{event.description}</p>}
         <div className="mt-2 empty:hidden">
           {isClass && onManage && <button onClick={() => onManage(event)} className="text-sm font-semibold text-emerald-800 hover:underline">{event.isCancelled ? "Cancelled" : "Manage"}</button>}
           {isClass && !onManage && !readOnly && <ClassLinks item={event} />}
-          {isClass && readOnly && event.isCancelled && <span className="text-xs font-semibold text-rose-700">Cancelled</span>}
+          {isClass && readOnly && event.isCancelled && <span className="text-xs font-semibold text-red-700">Cancelled</span>}
           {!isClass && event.isDone && <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"><CheckCircle className="w-4 h-4" /> Handed in</span>}
-          {!isClass && event.isDone === false && new Date(event.startsAt) < new Date() && <span className="text-xs font-semibold text-rose-700">Not handed in</span>}
+          {!isClass && event.isDone === false && new Date(event.startsAt) < new Date() && <span className="text-xs font-semibold text-red-700">Not handed in</span>}
         </div>
       </div>
     </li>
@@ -85,28 +86,26 @@ const Calendar = ({ onManage, readOnly = false, version = 0, action = null }) =>
   const chosen = byDay[dayKey(selected)] || [];
 
   return (
-    <div className="grid xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
-      <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5">
+    <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_22rem] gap-6 items-start">
+      <section className="card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-1">
-            <button onClick={() => go(-1)} aria-label="Month before" className="p-2 rounded-lg text-gray-600 hover:bg-gray-100"><ChevronLeft className="w-5 h-5" /></button>
-            <h2 aria-live="polite" className="text-lg font-bold text-gray-900 min-w-40 text-center">
+            <IconButton label="Month before" icon={ChevronLeft} onClick={() => go(-1)} />
+            <h2 aria-live="polite" className="text-lg font-bold text-slate-900 min-w-40 text-center">
               {month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
             </h2>
-            <button onClick={() => go(1)} aria-label="Next month" className="p-2 rounded-lg text-gray-600 hover:bg-gray-100"><ChevronRight className="w-5 h-5" /></button>
+            <IconButton label="Next month" icon={ChevronRight} onClick={() => go(1)} />
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button onClick={() => setShowFeed(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-gray-700 hover:text-gray-900">
-              <CalendarPlus className="w-4 h-4" /> Add to my calendar app
-            </button>
+            <Button icon={CalendarPlus} onClick={() => setShowFeed(true)}>Use in my calendar app</Button>
             {action}
           </div>
         </div>
         {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}
-        <div className="grid grid-cols-7 text-center text-xs font-semibold text-gray-500 mb-1" aria-hidden="true">
+        <div className="grid grid-cols-7 text-center text-xs font-semibold text-slate-500 mb-1" aria-hidden="true">
           {days.slice(0, 7).map((day) => <span key={day.getDay()}>{day.toLocaleDateString(undefined, { weekday: "short" })}</span>)}
         </div>
-        <div className={`grid grid-cols-7 gap-px p-px bg-slate-200 transition-opacity ${events || error ? "" : "opacity-50"}`}>
+        <div className={`grid grid-cols-7 gap-px p-px rounded-lg overflow-hidden bg-slate-200 transition-opacity ${events || error ? "" : "opacity-50"}`}>
           {days.map((day) => {
             const list = byDay[dayKey(day)] || [];
             const isSelected = dayKey(day) === dayKey(selected);
@@ -116,31 +115,31 @@ const Calendar = ({ onManage, readOnly = false, version = 0, action = null }) =>
                 onClick={() => setSelected(day)}
                 aria-pressed={isSelected}
                 aria-label={`${day.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}, ${list.length} ${list.length === 1 ? "entry" : "entries"}`}
-                className={`min-h-20 min-w-0 p-1.5 text-left flex flex-col gap-1 ${isSelected ? "bg-indigo-50" : "bg-white hover:bg-gray-50"}`}
+                className={`min-h-20 min-w-0 p-1.5 text-left flex flex-col gap-1 ${isSelected ? "bg-brand-50" : "bg-surface hover:bg-slate-50"}`}
               >
                 <span
                   className={`text-xs w-6 h-6 inline-flex items-center justify-center rounded-full ${
-                    dayKey(day) === today ? "bg-indigo-600 text-white font-bold" : day.getMonth() === month.getMonth() ? "text-gray-900 font-medium" : "text-gray-400"
+                    dayKey(day) === today ? "bg-brand-600 text-white font-bold" : day.getMonth() === month.getMonth() ? "text-slate-900 font-medium" : "text-slate-400"
                   }`}
                 >
                   {day.getDate()}
                 </span>
                 {list.slice(0, 2).map((event) => (
-                  <span key={`${event.kind}-${event.id}`} className={`w-full truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${chipStyle(event)}`}>
+                  <span key={`${event.kind}-${event.id}`} className={`w-full truncate rounded px-1.5 py-0.5 text-xs font-medium ${chipStyle(event)}`}>
                     <span className="hidden 2xl:inline">{formatClock(event.startsAt)} </span>{event.title}
                   </span>
                 ))}
-                {list.length > 2 && <span className="text-[11px] text-gray-600 px-1">{list.length - 2} more</span>}
+                {list.length > 2 && <span className="text-xs text-slate-600 px-1">{list.length - 2} more</span>}
               </button>
             );
           })}
         </div>
       </section>
 
-      <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-6" aria-live="polite">
-        <h2 className="text-base font-bold text-gray-900">{selected.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</h2>
-        {events && chosen.length === 0 && <p className="text-sm text-gray-500 mt-2">Nothing planned.</p>}
-        <ul className="divide-y divide-gray-100">
+      <section className="card p-6" aria-live="polite">
+        <h2 className="text-base font-bold text-slate-900">{selected.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</h2>
+        {events && chosen.length === 0 && <p className="text-sm text-slate-500 mt-2">Nothing planned.</p>}
+        <ul className="divide-y divide-slate-100">
           {chosen.map((event) => <EventRow key={`${event.kind}-${event.id}`} event={event} onManage={onManage} readOnly={readOnly} />)}
         </ul>
       </section>

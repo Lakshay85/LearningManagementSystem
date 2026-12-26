@@ -243,3 +243,18 @@ async def test_admin_can_try_the_email_settings(world, monkeypatch, tmp_path):
 async def test_new_passwords_need_eight_characters(world, path):
     body = dict(email="n@x.com", password="1234567", firstName="N", lastName="T")
     assert (await world.call(None, "POST", f"/auth/{path}", json=body)).status_code == 422
+
+
+async def test_people_are_asked_to_confirm_only_when_email_works(world, mailbox, monkeypatch):
+    from app.config import settings
+    body = dict(email="ravi@x.com", password=PASSWORD, firstName="Ravi", lastName="K")
+    session = await world.call(None, "POST", "/auth/student/signup", json=body)
+
+    async def asked():
+        return (await me(world, session)).json()["shouldConfirmEmail"]
+
+    assert await asked() is False  # no mail account: the link could never arrive
+    monkeypatch.setattr(settings, "SMTP_HOST", "mail.example.com")
+    assert await asked() is True
+    assert (await world.call(None, "POST", "/auth/verify-email", json={"token": token_in(mailbox[0])})).status_code == 200
+    assert await asked() is False

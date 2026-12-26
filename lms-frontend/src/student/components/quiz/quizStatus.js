@@ -8,12 +8,12 @@ export const describeAttempts = (quiz) => {
   return `${quiz.attemptsLeft} of ${quiz.maxAttempts} attempts left`;
 };
 
-/** Badge text and colours */
+/** Text and tone of the badge */
 export const quizBadge = (quiz) => {
-  if (quiz.inProgress) return { label: "In progress", style: "bg-amber-50 text-amber-800 border-amber-200" };
-  if (quiz.passed) return { label: `Passed: ${quiz.bestScore}%`, style: "bg-emerald-50 text-emerald-800 border-emerald-200" };
-  if (quiz.hasSubmitted) return { label: `Not passed: ${quiz.bestScore}%`, style: "bg-rose-50 text-rose-800 border-rose-200" };
-  return { label: "Not attempted", style: "bg-indigo-50 text-indigo-700 border-indigo-200" };
+  if (quiz.inProgress) return { label: "In progress", tone: "warning" };
+  if (quiz.passed) return { label: `Passed, ${Math.round(quiz.bestScore)}%`, tone: "good" };
+  if (quiz.hasSubmitted) return { label: `Not passed, ${Math.round(quiz.bestScore)}%`, tone: "bad" };
+  return { label: "Not taken yet", tone: "neutral" };
 };
 
 /** What the button does next */

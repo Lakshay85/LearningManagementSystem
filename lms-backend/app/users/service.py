@@ -57,6 +57,7 @@ class UserService:
         limit: int = 12,
         search: Optional[str] = None,
         file_type: Optional[str] = None,
+        visibility: Optional[str] = None,
         time_range: Optional[str] = None,
         size_range: Optional[str] = None,
         sort_by: str = "newest"
@@ -135,6 +136,10 @@ class UserService:
         if size_max is not None:
             doc_filters.append(Document.fileSize <= size_max)
 
+        if visibility:
+            video_filters.append(Video.visibility == visibility)
+            doc_filters.append(Document.visibility == visibility)
+
         # Fetch based on file_type request
         videos = []
         documents = []
@@ -203,6 +208,7 @@ class UserService:
                 "createdAt": d.createdAt,
                 "updatedAt": d.updatedAt,
                 "documentType": d.documentType,
+                "visibility": d.visibility,
                 "documentId": str(d.id),
                 "originalFilename": d.originalFilename,
                 "isDownloadable": d.isDownloadable,

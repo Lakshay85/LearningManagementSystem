@@ -1,26 +1,12 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import {
-  Upload,
-  X,
-  File,
-  CheckCircle,
-  AlertCircle,
-  Loader2,
-  Plus,
-  Trash2,
-  ChevronDown,
-  ChevronUp,
-  BookOpen,
-  FileText,
-  Video,
-  GripVertical,
-  ArrowLeft,
-  CreditCard,
-  Sparkles,
-} from "lucide-react";
+import { ArrowLeft, ChevronDown, CircleAlert, CircleCheckBig, CirclePlay, FileText, Plus, Trash2, Upload, X } from "lucide-react";
 import facultyApi from "../../utils/facultyApi";
 import ConfirmationModal from "../../components/common/ConfirmationModal";
 import CustomSelect from "../../components/common/CustomSelect";
+import { Button, Card, EmptyState, Field, IconButton, Notice, PageHeader, Progress } from "../../components/ui";
+import { CATEGORIES, formatCategory, formatLevel, LEVELS } from "../../utils/courseText";
+import { formatMoney } from "../../utils/formatMoney";
+import { formatFileSize } from "../../utils/formatTime";
 
 // Constants for validation
 const ALLOWED_DOCUMENT_TYPES = [
@@ -57,51 +43,8 @@ const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500MB
 const MAX_TITLE_LENGTH = 200;
 const MAX_DESCRIPTION_LENGTH = 2000;
 
-// Course categories
-const COURSE_CATEGORIES = [
-  { value: "", label: "Select a category" },
-  { value: "programming", label: "Programming" },
-  { value: "web_development", label: "Web Development" },
-  { value: "mobile_development", label: "Mobile Development" },
-  { value: "data_science", label: "Data Science" },
-  { value: "machine_learning", label: "Machine Learning" },
-  { value: "cloud_computing", label: "Cloud Computing" },
-  { value: "devops", label: "DevOps" },
-  { value: "cybersecurity", label: "Cybersecurity" },
-  { value: "database", label: "Database" },
-  { value: "design", label: "Design" },
-  { value: "business", label: "Business" },
-  { value: "marketing", label: "Marketing" },
-  { value: "other", label: "Other" },
-];
-
-// Course levels
-const COURSE_LEVELS = [
-  { value: "beginner", label: "Beginner" },
-  { value: "intermediate", label: "Intermediate" },
-  { value: "advanced", label: "Advanced" },
-  { value: "all_levels", label: "All Levels" },
-];
-
 // Payments (Razorpay) only accept rupees
 const CURRENCY = "INR";
-
-// Format file size for display
-const formatFileSize = (bytes) => {
-  if (bytes === 0) return "0 Bytes";
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
-
-// Get file icon based on type
-const getFileIcon = (mimeType) => {
-  if (mimeType?.startsWith("video/")) {
-    return <Video className="w-5 h-5 text-purple-500" />;
-  }
-  return <FileText className="w-5 h-5 text-blue-500" />;
-};
 
 // Validate file type
 const isValidDocumentType = (file) => {
@@ -850,600 +793,157 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
     }
   }, [setEditingCourse]);
 
-  // Render success state
   if (uploadStatus === "success") {
     return (
-      <div className="max-w-4xl mx-auto p-6">
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8 text-center">
-          <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <CheckCircle className="w-8 h-8 text-green-600" />
-          </div>
-          <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            {editingCourse ? "Course Updated Successfully!" : "Course Created Successfully!"}
-          </h2>
-          <p className="text-gray-600 mb-6">
-            Your course "{createdCourse?.title}" has been {editingCourse ? "updated" : "created"}.
-          </p>
-          <div className="flex gap-4 justify-center">
-            <button
-              onClick={resetForm}
-              className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-            >
-              Create Another Course
-            </button>
-            <button
-              onClick={handleBack}
-              className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-            >
-              Back to Courses
-            </button>
-          </div>
-        </div>
+      <div className="card max-w-2xl mx-auto">
+        <EmptyState icon={CircleCheckBig} title={editingCourse ? "Your changes are saved" : `${createdCourse?.title} is created`} description={editingCourse ? undefined : "It is a draft until you publish it from the list of courses."} className="py-16">
+          <Button onClick={resetForm}>New course</Button>
+          <Button variant="primary" onClick={handleBack}>Go to your courses</Button>
+        </EmptyState>
       </div>
     );
   }
 
+  const saving = uploadStatus === "creating";
+  const finalPrice = courseData.discountPrice && Number(courseData.discountPrice) < Number(courseData.price) ? courseData.discountPrice : courseData.price;
+  const saveLabel = editingCourse ? "Save changes" : "Create course";
+
   return (
-    <div className="max-w-4xl mx-auto p-6">
-      {/* Header with back button */}
-      <div className="mb-6">
-        <button
-          onClick={handleBack}
-          className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" />
-          <span>Back to Courses</span>
-        </button>
-        <h1 className="text-2xl font-bold text-gray-900">
-          {editingCourse ? "Edit Course" : "Create New Course"}
-        </h1>
-        <p className="text-gray-600 mt-1">
-          {editingCourse
-            ? "Update your course details and content"
-            : "Fill in the course details and add your content"}
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} className="max-w-4xl mx-auto space-y-6">
+      <PageHeader
+        title={editingCourse ? editingCourse.title : "New course"}
+        description={editingCourse ? "Change the details, or add and remove lessons." : "Start with the basics. You can add lessons now or later."}
+        back={<button type="button" onClick={handleBack} className="inline-flex items-center gap-1.5 mb-3 text-sm text-slate-600 hover:text-slate-900"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Courses</button>}
+      >
+        <Button type="submit" variant="primary" loading={saving}>{saveLabel}</Button>
+      </PageHeader>
 
-      {/* Error Message */}
-      {errorMessage && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-red-800 font-medium">Error</p>
-            <p className="text-red-600 text-sm">{errorMessage}</p>
-          </div>
-          <button
-            onClick={() => setErrorMessage("")}
-            className="ml-auto text-red-500 hover:text-red-700"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      )}
+      {errorMessage && <Notice action={<button type="button" onClick={() => setErrorMessage("")} aria-label="Close"><X className="w-4 h-4" /></button>}>{errorMessage}</Notice>}
 
-      <form onSubmit={handleSubmit}>
-        {/* Course Basic Info */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <BookOpen className="w-5 h-5" />
-            Course Information
-          </h2>
-
-          <div className="space-y-4">
-            {/* Title */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Course Title <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                name="title"
-                value={courseData.title}
-                onChange={handleCourseInputChange}
-                placeholder="Enter course title"
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 ${validationErrors.title ? "border-red-500" : "border-gray-300"
-                  }`}
-              />
-              {validationErrors.title && (
-                <p className="mt-1 text-sm text-red-500">
-                  {validationErrors.title}
-                </p>
-              )}
-            </div>
-
-            {/* Subtitle */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Subtitle
-              </label>
-              <input
-                type="text"
-                name="subtitle"
-                value={courseData.subtitle}
-                onChange={handleCourseInputChange}
-                placeholder="A brief subtitle for your course"
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-              />
-            </div>
-
-            {/* Description */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Description
-              </label>
-              <textarea
-                name="description"
-                value={courseData.description}
-                onChange={handleCourseInputChange}
-                placeholder="Describe what students will learn..."
-                rows={4}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 ${validationErrors.description
-                  ? "border-red-500"
-                  : "border-gray-300"
-                  }`}
-              />
-              {validationErrors.description && (
-                <p className="mt-1 text-sm text-red-500">
-                  {validationErrors.description}
-                </p>
-              )}
-              <p className="mt-1 text-xs text-gray-500">
-                {courseData.description.length}/{MAX_DESCRIPTION_LENGTH}{" "}
-                characters
-              </p>
-            </div>
-
-            {/* Category & Level Row */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Category
-                </label>
-                <CustomSelect
-                  name="category"
-                  value={courseData.category}
-                  onChange={handleCourseInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  options={COURSE_CATEGORIES}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Level
-                </label>
-                <CustomSelect
-                  name="level"
-                  value={courseData.level}
-                  onChange={handleCourseInputChange}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                  options={COURSE_LEVELS}
-                />
-              </div>
-            </div>
-
-            {/* Visibility */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Visibility
-              </label>
+      <Card title="About the course">
+        <div className="space-y-4">
+          <Field id="course-title" name="title" label="Title" maxLength={MAX_TITLE_LENGTH} value={courseData.title} onChange={handleCourseInputChange} error={validationErrors.title} />
+          <Field id="course-subtitle" name="subtitle" label="Subtitle" optional hint="One sentence, shown on the course card" value={courseData.subtitle} onChange={handleCourseInputChange} />
+          <Field id="course-description" label="Description" optional error={validationErrors.description} hint={`${courseData.description.length} of ${MAX_DESCRIPTION_LENGTH} characters`}>
+            <textarea id="course-description" name="description" rows={5} value={courseData.description} onChange={handleCourseInputChange} className="input" />
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Field id="course-category" label="Subject">
+              <CustomSelect id="course-category" name="category" value={courseData.category} onChange={handleCourseInputChange} options={[{ value: "", label: "Choose" }, ...CATEGORIES.map((value) => ({ value, label: formatCategory(value) }))]} />
+            </Field>
+            <Field id="course-level" label="Level">
+              <CustomSelect id="course-level" name="level" value={courseData.level} onChange={handleCourseInputChange} options={LEVELS.map((value) => ({ value, label: formatLevel(value) }))} />
+            </Field>
+            <Field id="course-visibility" label="Who can find it">
               <CustomSelect
+                id="course-visibility"
                 name="visibility"
                 value={courseData.visibility}
                 onChange={handleCourseInputChange}
-                className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
                 options={[
-                  { value: "unlisted", label: "Unlisted (Accessible via link)" },
-                  { value: "private", label: "Private (Enrolled students only)" },
-                  { value: "public", label: "Public (Everyone can see)" },
+                  { value: "public", label: "Everyone" },
+                  { value: "unlisted", label: "With the link" },
+                  { value: "private", label: "Only its students" },
                 ]}
               />
-            </div>
+            </Field>
           </div>
         </div>
+      </Card>
 
-        {/* Pricing & Enrollment */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex items-center gap-2 mb-4">
-            <CreditCard className="w-5 h-5 text-indigo-600" />
-            <h2 className="text-lg font-semibold text-gray-900">
-              Pricing & Enrollment
-            </h2>
-          </div>
-
-          <div className="space-y-4">
-            {/* Free vs Paid Option Cards */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Course Access Model
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => handlePricingTypeChange(true)}
-                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
-                    courseData.isFree
-                      ? "border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/20"
-                      : "border-gray-200 hover:border-gray-300 bg-white"
-                  }`}
-                >
-                  <div
-                    className={`p-2 rounded-lg ${
-                      courseData.isFree
-                        ? "bg-emerald-500 text-white"
-                        : "bg-gray-100 text-gray-500"
-                    }`}
-                  >
-                    <BookOpen className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-gray-900 flex items-center gap-2">
-                      Free Course
-                      {courseData.isFree && (
-                        <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full font-medium">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Students can freely enroll and access all course materials without payment.
-                    </p>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => handlePricingTypeChange(false)}
-                  className={`p-4 rounded-xl border text-left transition-all flex items-start gap-3 ${
-                    !courseData.isFree
-                      ? "border-indigo-500 bg-indigo-50/50 ring-2 ring-indigo-500/20"
-                      : "border-gray-200 hover:border-gray-300 bg-white"
-                  }`}
-                >
-                  <div
-                    className={`p-2 rounded-lg ${
-                      !courseData.isFree
-                        ? "bg-indigo-600 text-white"
-                        : "bg-gray-100 text-gray-500"
-                    }`}
-                  >
-                    <CreditCard className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <div className="font-semibold text-gray-900 flex items-center gap-2">
-                      Paid Course
-                      {!courseData.isFree && (
-                        <span className="text-xs bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full font-medium">
-                          Active
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-gray-500 mt-1">
-                      Students must complete payment through Razorpay before gaining course access.
-                    </p>
-                  </div>
-                </button>
-              </div>
+      <Card title="Price">
+        <div role="radiogroup" aria-label="Price" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {[
+            { isFree: true, title: "Free", text: "Everyone who finds the course can join." },
+            { isFree: false, title: "Paid", text: "Students pay once through Razorpay, then the course opens." },
+          ].map((option) => (
+            <button
+              key={option.title}
+              type="button"
+              role="radio"
+              aria-checked={courseData.isFree === option.isFree}
+              onClick={() => handlePricingTypeChange(option.isFree)}
+              className={`flex items-start gap-3 p-4 rounded-xl border text-left transition-colors ${courseData.isFree === option.isFree ? "border-brand-500 bg-brand-50" : "border-line hover:border-slate-300"}`}
+            >
+              <span className={`grid place-items-center w-4.5 h-4.5 mt-0.5 rounded-full border-2 shrink-0 ${courseData.isFree === option.isFree ? "border-brand-600" : "border-slate-300"}`}>{courseData.isFree === option.isFree && <span className="w-2 h-2 rounded-full bg-brand-600" />}</span>
+              <span>
+                <span className="block text-sm font-semibold text-slate-900">{option.title}</span>
+                <span className="block mt-0.5 text-[0.8125rem] text-slate-600">{option.text}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        {!courseData.isFree && (
+          <div className="mt-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-lg">
+              <Field id="course-price" name="price" type="number" min="1" step="0.01" label="Price in rupees" value={courseData.price} onChange={handleCourseInputChange} error={validationErrors.price} />
+              <Field id="course-discount" name="discountPrice" type="number" min="0" step="0.01" label="Reduced price" optional value={courseData.discountPrice} onChange={handleCourseInputChange} error={validationErrors.discountPrice} />
             </div>
+            {finalPrice && !validationErrors.price && <p className="mt-3 text-sm text-slate-600">Students pay <span className="font-semibold text-slate-900">{formatMoney(Math.round(Number(finalPrice) * 100))}</span>.</p>}
+          </div>
+        )}
+      </Card>
 
-            {/* Paid Inputs */}
-            {!courseData.isFree && (
-              <div className="mt-4 p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {/* Regular Price */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Regular Price <span className="text-red-500">*</span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-gray-500 text-sm font-medium">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        name="price"
-                        min="1"
-                        step="0.01"
-                        placeholder="e.g. 999"
-                        value={courseData.price}
-                        onChange={handleCourseInputChange}
-                        className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white ${
-                          validationErrors.price
-                            ? "border-red-500"
-                            : "border-gray-300"
-                        }`}
-                      />
-                    </div>
-                    {validationErrors.price && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {validationErrors.price}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Discount Price */}
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Discounted Price{" "}
-                      <span className="text-xs text-gray-400 font-normal">
-                        (Optional)
-                      </span>
-                    </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-2.5 text-gray-500 text-sm font-medium">
-                        ₹
-                      </span>
-                      <input
-                        type="number"
-                        name="discountPrice"
-                        min="0"
-                        step="0.01"
-                        placeholder="e.g. 499"
-                        value={courseData.discountPrice}
-                        onChange={handleCourseInputChange}
-                        className={`w-full pl-8 pr-4 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white ${
-                          validationErrors.discountPrice
-                            ? "border-red-500"
-                            : "border-gray-300"
-                        }`}
-                      />
-                    </div>
-                    {validationErrors.discountPrice && (
-                      <p className="mt-1 text-sm text-red-600">
-                        {validationErrors.discountPrice}
-                      </p>
-                    )}
-                  </div>
+      <Card title="Lessons" description="Videos up to 500 MB, documents up to 5 MB (PDF, Word, PowerPoint, Excel, text)." action={<Button size="sm" icon={Plus} onClick={addSection}>Add a section</Button>}>
+        {sections.length === 0 && <EmptyState icon={FileText} title="No sections yet" description="A section groups lessons, for example by week." className="py-8"><Button icon={Plus} onClick={addSection}>Add a section</Button></EmptyState>}
+        <ul className="space-y-3">
+          {sections.map((section) => {
+            const open = Boolean(expandedSections[section.id]);
+            return (
+              <li key={section.id} className="rounded-xl border border-line overflow-hidden">
+                <div className="flex items-center gap-2 p-2.5 bg-sunken">
+                  <button type="button" onClick={() => toggleSection(section.id)} aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${section.title || "the section"}`} className="btn btn-ghost btn-icon"><ChevronDown className={`transition-transform ${open ? "" : "-rotate-90"}`} /></button>
+                  <input type="text" aria-label="Title of the section" value={section.title} onChange={(event) => updateSection(section.id, { title: event.target.value })} placeholder="Title of the section" className="input flex-1 min-w-0 font-medium" />
+                  <span className="hidden sm:block px-2 text-[0.8125rem] text-slate-500 whitespace-nowrap">{section.contents.length} {section.contents.length === 1 ? "lesson" : "lessons"}</span>
+                  <IconButton label={`Remove ${section.title || "the section"}`} icon={Trash2} onClick={() => removeSection(section.id)} />
                 </div>
-
-                {/* Live Checkout Summary */}
-                {courseData.price && !validationErrors.price && (
-                  <div className="flex items-center gap-2 p-3 bg-indigo-50 border border-indigo-100 rounded-lg text-xs text-indigo-900">
-                    <Sparkles className="w-4 h-4 text-indigo-600 flex-shrink-0" />
-                    <span>
-                      Students will pay{" "}
-                      <strong className="font-semibold text-indigo-700">
-                        {CURRENCY}{" "}
-                        {courseData.discountPrice &&
-                        Number(courseData.discountPrice) < Number(courseData.price)
-                          ? Number(courseData.discountPrice).toFixed(2)
-                          : Number(courseData.price).toFixed(2)}
-                      </strong>{" "}
-                      at checkout
-                      {courseData.discountPrice &&
-                        Number(courseData.discountPrice) < Number(courseData.price) && (
-                          <span className="text-gray-500 ml-1 line-through">
-                            {CURRENCY} {Number(courseData.price).toFixed(2)}
-                          </span>
-                        )}
-                      .
-                    </span>
+                {open && (
+                  <div className="p-4 border-t border-line">
+                    <textarea aria-label="Description of the section" value={section.description} onChange={(event) => updateSection(section.id, { description: event.target.value })} placeholder="Description of the section (optional)" rows={2} className="input" />
+                    {section.contents.length > 0 && (
+                      <ul className="mt-4 divide-y divide-line border-y border-line">
+                        {section.contents.map((content) => (
+                          <li key={content.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
+                            {content.mimeType?.startsWith("video/") ? <CirclePlay className="w-4.5 h-4.5 text-slate-500 shrink-0" aria-label="Video" /> : <FileText className="w-4.5 h-4.5 text-slate-500 shrink-0" aria-label="Document" />}
+                            <input type="text" aria-label="Title of the lesson" value={content.title} onChange={(event) => updateContentTitle(section.id, content.id, event.target.value)} className="input flex-1 min-w-48" />
+                            {content.size > 0 && <span className="text-[0.8125rem] text-slate-500 tnum">{formatFileSize(content.size)}</span>}
+                            <label className="flex items-center gap-2 text-[0.8125rem] text-slate-700 whitespace-nowrap cursor-pointer" title="Anyone with an account can open this lesson before joining">
+                              <input type="checkbox" checked={Boolean(content.isPreview)} onChange={() => togglePreview(section.id, content.id)} className="size-4" /> Free preview
+                            </label>
+                            {uploadProgress[content.id] !== undefined && content.uploadStatus !== "success" && <Progress value={uploadProgress[content.id]} label={`Upload of ${content.title}`} className="w-20" />}
+                            {content.uploadStatus === "success" && <CircleCheckBig className="w-4.5 h-4.5 text-emerald-600" aria-label="Uploaded" />}
+                            {content.uploadStatus === "error" && <CircleAlert className="w-4.5 h-4.5 text-red-600" aria-label="Upload failed" />}
+                            <IconButton label={`Remove ${content.title}`} icon={X} onClick={() => removeContentFromSection(section.id, content.id)} />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <label onDragOver={(event) => event.preventDefault()} onDrop={(event) => handleFileDrop(section.id, event)} className="flex flex-col items-center mt-4 px-6 py-7 rounded-xl border-2 border-dashed border-slate-300 hover:border-slate-400 focus-within:border-brand-500 text-center text-sm cursor-pointer transition-colors">
+                      <Upload className="w-5 h-5 mb-2 text-slate-500" aria-hidden="true" />
+                      <span>Drop videos and documents here, or <span className="link">choose files</span></span>
+                      <input
+                        type="file"
+                        multiple
+                        accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.mp4,.webm,.ogg,.mov"
+                        onChange={(event) => handleFileInputChange(section.id, event)}
+                        className="sr-only"
+                        ref={(element) => {
+                          fileInputRefs.current[section.id] = element;
+                        }}
+                      />
+                    </label>
                   </div>
                 )}
-              </div>
-            )}
-          </div>
-        </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
 
-        {/* Course Sections */}
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-semibold text-gray-900">
-              Course Content
-            </h2>
-            <button
-              type="button"
-              onClick={addSection}
-              className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add Section
-            </button>
-          </div>
-
-          {sections.length === 0 ? (
-            <div className="text-center py-8 border-2 border-dashed border-gray-300 rounded-lg">
-              <FileText className="w-12 h-12 text-gray-400 mx-auto mb-3" />
-              <p className="text-gray-600 mb-2">No sections added yet</p>
-              <p className="text-sm text-gray-500">
-                Click "Add Section" to start building your course
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {sections.map((section) => (
-                <div
-                  key={section.id}
-                  className="border border-gray-200 rounded-lg overflow-hidden"
-                >
-                  {/* Section Header */}
-                  <div className="bg-gray-50 px-4 py-3 flex items-center gap-3">
-                    <GripVertical className="w-5 h-5 text-gray-400 cursor-move" />
-                    <button
-                      type="button"
-                      onClick={() => toggleSection(section.id)}
-                      className="text-gray-600 hover:text-gray-800"
-                    >
-                      {expandedSections[section.id] ? (
-                        <ChevronUp className="w-5 h-5" />
-                      ) : (
-                        <ChevronDown className="w-5 h-5" />
-                      )}
-                    </button>
-                    <input
-                      type="text"
-                      value={section.title}
-                      onChange={(e) =>
-                        updateSection(section.id, { title: e.target.value })
-                      }
-                      className="flex-1 px-3 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                      placeholder="Section title"
-                    />
-                    <span className="text-sm text-gray-500">
-                      {section.contents.length} item(s)
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeSection(section.id)}
-                      className="text-red-500 hover:text-red-700 p-1"
-                    >
-                      <Trash2 className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  {/* Section Content */}
-                  {expandedSections[section.id] && (
-                    <div className="p-4">
-                      {/* Section Description */}
-                      <textarea
-                        value={section.description}
-                        onChange={(e) =>
-                          updateSection(section.id, {
-                            description: e.target.value,
-                          })
-                        }
-                        placeholder="Section description (optional)"
-                        rows={2}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 mb-4"
-                      />
-
-                      {/* Content Items */}
-                      {section.contents.length > 0 && (
-                        <div className="space-y-2 mb-4">
-                          {section.contents.map((content) => (
-                            <div
-                              key={content.id}
-                              className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg"
-                            >
-                              {getFileIcon(content.mimeType)}
-                              <input
-                                type="text"
-                                value={content.title}
-                                onChange={(e) =>
-                                  updateContentTitle(
-                                    section.id,
-                                    content.id,
-                                    e.target.value
-                                  )
-                                }
-                                className="flex-1 px-2 py-1 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500"
-                              />
-                              {content.size > 0 && (
-                                <span className="text-xs text-gray-500">
-                                  {formatFileSize(content.size)}
-                                </span>
-                              )}
-                              <label
-                                className="flex items-center gap-1.5 text-xs text-gray-600 whitespace-nowrap cursor-pointer"
-                                title="Anyone signed in can open this lesson before enrolling"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={Boolean(content.isPreview)}
-                                  onChange={() => togglePreview(section.id, content.id)}
-                                  className="size-4 accent-indigo-600"
-                                />
-                                Free preview
-                              </label>
-                              {uploadProgress[content.id] !== undefined && (
-                                <div className="w-20 bg-gray-200 rounded-full h-2">
-                                  <div
-                                    className="bg-indigo-600 h-2 rounded-full transition-all"
-                                    style={{
-                                      width: `${uploadProgress[content.id]}%`,
-                                    }}
-                                  />
-                                </div>
-                              )}
-                              {content.uploadStatus === "success" && (
-                                <CheckCircle className="w-5 h-5 text-green-500" />
-                              )}
-                              {content.uploadStatus === "error" && (
-                                <AlertCircle className="w-5 h-5 text-red-500" />
-                              )}
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  removeContentFromSection(
-                                    section.id,
-                                    content.id
-                                  )
-                                }
-                                className="text-red-500 hover:text-red-700 p-1"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Drop Zone */}
-                      <div
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => handleFileDrop(section.id, e)}
-                        className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center hover:border-indigo-500 transition-colors"
-                      >
-                        <Upload className="w-8 h-8 text-gray-400 mx-auto mb-2" />
-                        <p className="text-sm text-gray-600 mb-2">
-                          Drag and drop files here, or{" "}
-                          <label className="text-indigo-600 hover:text-indigo-700 cursor-pointer">
-                            browse
-                            <input
-                              type="file"
-                              multiple
-                              accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.mp4,.webm,.ogg,.mov"
-                              onChange={(e) =>
-                                handleFileInputChange(section.id, e)
-                              }
-                              className="hidden"
-                              ref={(el) =>
-                                (fileInputRefs.current[section.id] = el)
-                              }
-                            />
-                          </label>
-                        </p>
-                        <p className="text-xs text-gray-500">
-                          Videos up to 500MB, Documents up to 5MB (PDF, Word,
-                          PPT, Excel, TXT)
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Submit Button */}
-        <div className="flex justify-end gap-4">
-          <button
-            type="button"
-            onClick={resetForm}
-            className="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            type="submit"
-            disabled={uploadStatus === "creating"}
-            className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {uploadStatus === "creating" ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                {editingCourse ? "Saving..." : "Creating..."}
-              </>
-            ) : (
-              <>
-                <CheckCircle className="w-5 h-5" />
-                {editingCourse ? "Save Changes" : "Create Course"}
-              </>
-            )}
-          </button>
-        </div>
-      </form>
+      <div className="flex justify-end gap-2">
+        <Button onClick={handleBack} disabled={saving}>Cancel</Button>
+        <Button type="submit" variant="primary" loading={saving}>{saveLabel}</Button>
+      </div>
 
       <ConfirmationModal
         isOpen={lessonsToDelete.length > 0}
@@ -1456,7 +956,7 @@ const CourseCreate = ({ setActiveTab, editingCourse, setEditingCourse }) => {
         confirmText="Delete and save"
         isDanger
       />
-    </div>
+    </form>
   );
 };
 

@@ -256,12 +256,6 @@ PATCH /courses/content/:contentId           (Faculty)  {"title": "...", "isPrevi
 GET   /courses/content/:contentId/preview   (any signed-in user)
 ```
 
-### Certificates
-```
-GET /certificates/:code
-```
-Public, no sign-in. The code is `certificateCode` in the course progress. `valid` is `false` after a refund.
-
 ### Taking a Quiz (Student)
 ```
 GET  /quizzes/:quizId/take       rules, past attempts, and the running attempt if there is one
@@ -349,6 +343,8 @@ A running job is `queued`, `waiting` (until `resumesAt`), `running` or `failed`,
 
 `POST /v1/rag/query/stream` sends a last event `{"type": "sources", "sources": [...]}` before `done`. The numbers in the
 answer, such as `[2]`, are the `n` of a source, which has the lesson (`contentId`) and, for videos, `startSeconds`.
+With a `sessionId`, the tutor also gets the last messages of that chat and a summary of the older ones. Without one, every
+question stands alone.
 
 ### Parents
 ```

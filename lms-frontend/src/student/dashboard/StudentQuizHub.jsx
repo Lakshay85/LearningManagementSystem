@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
-import { HelpCircle, BookOpen, AlertCircle, Loader2 } from "lucide-react";
+import { ClipboardCheck } from "lucide-react";
+import { EmptyState, Notice, PageHeader, Spinner, Tabs } from "../../components/ui";
 import studentApi from "../../utils/studentApi";
 import Quiz from "./Quiz";
 import QuizCard from "../components/quiz/QuizCard";
@@ -77,96 +78,28 @@ export default function StudentQuizHub({ onQuizSubmitted }) {
     );
   }
 
-  if (loadingCourses) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[350px]">
-        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin mb-3" />
-        <p className="text-xs text-gray-500 font-medium">Loading your enrolled courses...</p>
-      </div>
-    );
-  }
-
   const selectedCourse = enrolledCourses.find((c) => c.id === selectedCourseId);
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 animate-fadeIn pb-16">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-black tracking-tight text-gray-900">
-          Quizzes & Knowledge Checks
-        </h1>
-        <p className="text-xs text-gray-500 mt-1">
-          Take assessments created by your faculty to test your mastery.
-        </p>
-      </div>
-
-      {error && (
-        <div className="flex items-center gap-2 p-3.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl">
-          <AlertCircle className="w-4 h-4 flex-shrink-0" />
-          <span>{error}</span>
-        </div>
+    <>
+      <PageHeader title="Quizzes" description="Check what you know, course by course." />
+      {error && <Notice className="mb-5">{error}</Notice>}
+      {loadingCourses && <Spinner label="Loading your courses" />}
+      {!loadingCourses && enrolledCourses.length === 0 && (
+        <div className="card"><EmptyState icon={ClipboardCheck} title="No quizzes yet" description="Join a course, and its quizzes appear here." /></div>
       )}
-
-      {enrolledCourses.length === 0 ? (
-        <div className="p-16 text-center bg-white rounded-3xl border border-gray-100 shadow-sm">
-          <BookOpen className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-gray-800">No Enrolled Courses Found</h3>
-          <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
-            Enroll in courses to access course-specific quizzes and AI assessments.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Course Tabs / Selection */}
-          <div className="p-5 rounded-3xl bg-white border border-gray-100 shadow-sm flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-2 overflow-x-auto max-w-full pb-1">
-              {enrolledCourses.map((c) => {
-                const isSelected = c.id === selectedCourseId;
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => setSelectedCourseId(c.id)}
-                    className={`px-4 py-2 rounded-2xl text-xs font-semibold whitespace-nowrap transition-all ${
-                      isSelected
-                        ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/20"
-                        : "bg-gray-50 text-gray-600 hover:bg-gray-100"
-                    }`}
-                  >
-                    {c.title}
-                  </button>
-                );
-              })}
-            </div>
-
-            <span className="text-xs font-medium text-gray-400">
-              {quizzes.length} {quizzes.length === 1 ? "quiz" : "quizzes"} in this course
-            </span>
-          </div>
-
-          {/* Quizzes List */}
+      {enrolledCourses.length > 0 && (
+        <>
+          <Tabs label="Your courses" tabs={enrolledCourses.map((c) => ({ id: c.id, label: c.title }))} value={selectedCourseId} onChange={setSelectedCourseId} className="mb-5" />
           {loadingQuizzes ? (
-            <div className="flex flex-col items-center justify-center min-h-[250px]">
-              <Loader2 className="w-7 h-7 text-indigo-600 animate-spin mb-2" />
-              <p className="text-xs text-gray-400">Loading quizzes...</p>
-            </div>
+            <Spinner label="Loading the quizzes" />
           ) : quizzes.length === 0 ? (
-            <div className="p-16 text-center bg-white rounded-3xl border border-gray-100 shadow-sm">
-              <HelpCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-              <h3 className="text-sm font-bold text-gray-700">No Quizzes Published Yet</h3>
-              <p className="text-xs text-gray-400 mt-1 max-w-sm mx-auto">
-                Your instructor has not yet published any quizzes for{" "}
-                <strong className="text-gray-600">{selectedCourse?.title}</strong>. Check back soon!
-              </p>
-            </div>
+            <div className="card"><EmptyState icon={ClipboardCheck} title="No quizzes yet" description={`The teacher has not published a quiz for ${selectedCourse?.title}.`} /></div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {quizzes.map((quiz) => (
-              <QuizCard key={quiz.id} quiz={quiz} onOpen={setActiveQuizId} />
-            ))}
-          </div>
+            <ul className="card divide-y divide-line">{quizzes.map((quiz) => <QuizCard key={quiz.id} quiz={quiz} onOpen={setActiveQuizId} />)}</ul>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </>
   );
 }

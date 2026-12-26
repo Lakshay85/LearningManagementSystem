@@ -2,8 +2,6 @@ import { useState } from "react";
 import discussionApi from "../../utils/discussionApi";
 import { formatDateTime } from "../../utils/formatTime";
 
-const input = "w-full px-3 py-2 text-sm rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
-
 /** A box to write in, for questions, replies and changes. onSend may throw; the text is kept then. */
 export const PostForm = ({ label, placeholder, sendLabel, initial = "", onSend, onCancel, autoFocus }) => {
   const [text, setText] = useState(initial);
@@ -34,15 +32,15 @@ export const PostForm = ({ label, placeholder, sendLabel, initial = "", onSend, 
         value={text}
         autoFocus={autoFocus}
         onChange={(event) => setText(event.target.value)}
-        className={input}
+        className="input"
       />
       {error && <p role="alert" className="text-xs text-red-700 mt-1">{error}</p>}
-      <div className="flex gap-3 mt-2">
-        <button type="submit" disabled={sending || !text.trim()} className="px-4 py-1.5 rounded-lg text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+      <div className="flex gap-2 mt-2">
+        <button type="submit" disabled={sending || !text.trim()} className="btn btn-primary btn-sm">
           {sending ? "Sending..." : sendLabel}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="text-sm font-medium text-gray-600 hover:text-gray-900">Cancel</button>
+          <button type="button" onClick={onCancel} className="btn btn-ghost btn-sm">Cancel</button>
         )}
       </div>
     </form>
@@ -64,13 +62,13 @@ const Post = ({ post, isQuestion, onEdited, onDeleted }) => {
     }
   };
 
-  if (!post.author) return <p className="text-sm text-gray-500 italic">This question was deleted by its author.</p>;
+  if (!post.author) return <p className="text-sm text-slate-500 italic">This question was deleted by its author.</p>;
 
   return (
     <div>
-      <p className="text-xs text-gray-500">
-        <span className="font-semibold text-gray-900">{post.author}</span>
-        {post.isTeacher && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold">Teacher</span>}
+      <p className="text-[0.8125rem] text-slate-500">
+        <span className="font-semibold text-slate-900">{post.author}</span>
+        {post.isTeacher && <span className="ml-1.5 px-1.5 py-0.5 rounded bg-brand-50 text-brand-700 text-xs font-medium">Teacher</span>}
         <span className="ml-1.5">{formatDateTime(post.createdAt)}{post.editedAt && ", edited"}</span>
       </p>
       {editing ? (
@@ -85,10 +83,10 @@ const Post = ({ post, isQuestion, onEdited, onDeleted }) => {
           />
         </div>
       ) : (
-        <p className={`text-sm mt-1 whitespace-pre-wrap break-words ${isQuestion ? "text-gray-900" : "text-gray-700"}`}>{post.body}</p>
+        <p className={`text-sm mt-1 whitespace-pre-wrap break-words ${isQuestion ? "text-slate-900" : "text-slate-700"}`}>{post.body}</p>
       )}
       {!editing && (post.isOwn || post.canDelete) && (
-        <div className="flex gap-3 mt-1 text-xs font-medium text-gray-500">
+        <div className="flex gap-3 mt-1 text-[0.8125rem] text-slate-500">
           {confirming ? (
             <>
               <span>Delete{isQuestion && !post.isOwn ? " with all replies" : ""}?</span>
@@ -121,7 +119,7 @@ const QuestionThread = ({ question, contentId, onChange, onRefresh }) => {
         onDeleted={onRefresh}
       />
       {question.replies.length > 0 && (
-        <div className="pl-4 border-l-2 border-gray-200 space-y-3">
+        <div className="pl-4 border-l-2 border-slate-200 space-y-3">
           {question.replies.map((reply) => (
             <Post
               key={reply.id}
@@ -146,7 +144,7 @@ const QuestionThread = ({ question, contentId, onChange, onRefresh }) => {
             }}
           />
         ) : (
-          <button onClick={() => setReplying(true)} className="text-xs font-semibold text-indigo-700 hover:underline">Reply</button>
+          <button onClick={() => setReplying(true)} className="link text-[0.8125rem]">Reply</button>
         ))}
     </article>
   );

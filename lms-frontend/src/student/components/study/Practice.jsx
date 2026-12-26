@@ -4,10 +4,10 @@ import studyApi from "../../../utils/studyApi";
 import { formatTimestamp } from "../../../utils/formatTime";
 
 const optionStyle = (option, question, chosen) => {
-  if (!chosen) return "border-gray-300 hover:border-indigo-500 hover:bg-indigo-50";
+  if (!chosen) return "border-slate-300 hover:border-brand-500 hover:bg-brand-50";
   if (option === question.answer) return "border-emerald-600 bg-emerald-50 text-emerald-900";
-  if (option === chosen) return "border-rose-500 bg-rose-50 text-rose-900";
-  return "border-gray-200 text-gray-500";
+  if (option === chosen) return "border-red-500 bg-red-50 text-red-900";
+  return "border-slate-200 text-slate-500";
 };
 
 /** One set of practice questions, with the answer right after each of them */
@@ -33,14 +33,14 @@ const Practice = ({ practice, onDone, onOpenSource }) => {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <button onClick={onDone} className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900 mb-4">
+      <button onClick={onDone} className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-slate-900 mb-4">
         <ArrowLeft className="w-4 h-4" /> Study
       </button>
       {error && <p role="alert" className="text-sm text-red-700 mb-4">{error}</p>}
       {question ? (
-        <article className="bg-white rounded-3xl border border-gray-100 shadow-sm p-8">
-          <p className="text-sm text-gray-500">Question {index + 1} of {questions.length}</p>
-          <h2 className="text-lg font-bold text-gray-900 mt-2 mb-5">{question.question}</h2>
+        <article className="card p-8">
+          <p className="text-sm text-slate-500">Question {index + 1} of {questions.length}</p>
+          <h2 className="text-lg font-bold text-slate-900 mt-2 mb-5">{question.question}</h2>
           <div className="space-y-3">
             {question.options.map((option) => (
               <button
@@ -51,25 +51,25 @@ const Practice = ({ practice, onDone, onOpenSource }) => {
               >
                 {option}
                 {chosen && option === question.answer && <CheckCircle aria-label="Right answer" className="w-5 h-5 text-emerald-700 shrink-0" />}
-                {chosen === option && option !== question.answer && <XCircle aria-label="Your answer, wrong" className="w-5 h-5 text-rose-600 shrink-0" />}
+                {chosen === option && option !== question.answer && <XCircle aria-label="Your answer, wrong" className="w-5 h-5 text-red-600 shrink-0" />}
               </button>
             ))}
           </div>
           {chosen && (
-            <div className="mt-6 pt-5 border-t border-gray-100" aria-live="polite">
-              <p className="text-sm text-gray-800">
+            <div className="mt-6 pt-5 border-t border-slate-100" aria-live="polite">
+              <p className="text-sm text-slate-800">
                 <span className="font-semibold">{chosen === question.answer ? "Right." : "Not quite."}</span> {question.explanation}
               </p>
               <div className="flex flex-wrap items-center justify-between gap-3 mt-5">
                 {question.source ? (
-                  <button onClick={() => onOpenSource(question.source)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline">
+                  <button onClick={() => onOpenSource(question.source)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-brand-700 hover:underline">
                     <PlayCircle className="w-4 h-4" /> {question.source.title}
                     {question.source.startSeconds !== null && `, ${formatTimestamp(question.source.startSeconds)}`}
                   </button>
                 ) : (
                   <span />
                 )}
-                <button onClick={() => setIndex(index + 1)} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">
+                <button onClick={() => setIndex(index + 1)} className="btn btn-primary">
                   {index + 1 < questions.length ? "Next question" : "Finish"}
                 </button>
               </div>
@@ -77,11 +77,11 @@ const Practice = ({ practice, onDone, onOpenSource }) => {
           )}
         </article>
       ) : (
-        <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 text-center">
-          <p className="text-lg font-bold text-gray-900">{correct} of {questions.length} right</p>
-          <p className="text-sm text-gray-500 mt-1 mb-6">Practice has no grade. Do another round whenever you like.</p>
-          <button onClick={onDone} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700">
-            Back to Study
+        <div className="card p-10 text-center">
+          <p className="text-lg font-bold text-slate-900">{correct} of {questions.length} right</p>
+          <p className="text-sm text-slate-500 mt-1 mb-6">Practice has no grade. Do another round whenever you like.</p>
+          <button onClick={onDone} className="btn btn-primary">
+            Back to study
           </button>
         </div>
       )}

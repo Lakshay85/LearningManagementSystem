@@ -8,7 +8,7 @@ This is the core backend API for the Learning Management System, built with **Py
 - **Role-Based Access Control**: Admins, Faculty, Students, and Parents.
 - **Course & Syllabus Management**: Sections, content links (videos, documents, assignments).
 - **Media Uploads**: Local storage system for uploaded videos and documents.
-- **AI Teaching Assistant & RAG Engine**: Structure-aware parsing, pgvector cosine search, intent classification, and SSE streaming token generation.
+- **AI Teaching Assistant & RAG Engine**: Structure-aware parsing, pgvector cosine search, intent classification, a memory of the conversation, and SSE streaming token generation.
 - **In-Process Event Dispatcher**: Asynchronous event dispatching for notifications and SSE client streams without external broker dependencies.
 - **Asynchronous Database Queries**: Powered by SQLAlchemy async engines and Asyncpg with pgvector extension.
 

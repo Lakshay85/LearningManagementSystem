@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import ConfirmationModal from "../../../components/common/ConfirmationModal";
+import { Badge, IconButton } from "../../../components/ui";
 import assignmentApi from "../../../utils/assignmentApi";
 import facultyApi from "../../../utils/facultyApi";
 import { formatDateTime } from "../../../utils/formatTime";
@@ -76,30 +77,30 @@ const AssignmentManager = () => {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Assignments</h1>
-          <p className="text-sm text-gray-500 mt-1">Set work, collect files and give grades.</p>
+          <h1 className="text-2xl font-bold text-slate-900">Assignments</h1>
+          <p className="text-sm text-slate-500 mt-1">Set work, collect files and give grades.</p>
         </div>
         <button
           onClick={() => setForm({})}
           disabled={!courseId}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50"
+          className="btn btn-primary inline-flex"
         >
           <Plus className="w-4 h-4" /> New assignment
         </button>
       </div>
 
-      {courses?.length === 0 && <p className="text-sm text-gray-500 text-center py-16">Create a course first. Assignments belong to a course.</p>}
+      {courses?.length === 0 && <p className="text-sm text-slate-500 text-center py-16">Create a course first. Assignments belong to a course.</p>}
       {courses?.length > 0 && (
-        <div className="mb-6">
-          <label htmlFor="assignment-course" className="text-sm font-semibold text-gray-700 mr-3">Course</label>
+        <div className="mb-6 max-w-sm">
+          <label htmlFor="assignment-course" className="field-label">Course</label>
           <select
             id="assignment-course"
             value={courseId}
             onChange={(event) => setCourseId(event.target.value)}
-            className="px-3.5 py-2 text-sm rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            className="input"
           >
             {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
@@ -107,31 +108,27 @@ const AssignmentManager = () => {
       )}
 
       {error && <p role="alert" className="text-sm text-red-700 mb-4">{error}</p>}
-      {courseId && !assignments && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-emerald-600 animate-spin mx-auto my-16" />}
-      {assignments?.length === 0 && <p className="text-sm text-gray-500 text-center py-16">This course has no assignments yet.</p>}
-      <ul className="space-y-3">
+      {courseId && !assignments && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-16" />}
+      {assignments?.length === 0 && <p className="text-sm text-slate-500 text-center py-16">This course has no assignments yet.</p>}
+      <ul className="card divide-y divide-line empty:hidden">
         {(assignments || []).map((assignment) => (
-          <li key={assignment.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-wrap items-center gap-4">
+          <li key={assignment.id} className="px-5 py-4 flex flex-wrap items-center gap-2">
             <div className="flex-1 min-w-48">
-              <p className="font-semibold text-gray-900">
+              <p className="font-semibold text-slate-900">
                 {assignment.title}
-                {!assignment.publishedAt && <span className="ml-2 text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800">Draft</span>}
+                {!assignment.publishedAt && <Badge className="ml-2">Draft</Badge>}
               </p>
-              <p className="text-sm text-gray-500 mt-0.5">
-                {assignment.dueAt ? `Due ${formatDateTime(assignment.dueAt)}` : "No due date"} • {assignment.maxPoints} points
+              <p className="text-sm text-slate-500 mt-0.5">
+                {assignment.dueAt ? `Due ${formatDateTime(assignment.dueAt)}` : "No due date"}, {assignment.maxPoints} points
               </p>
             </div>
             {assignment.publishedAt && (
-              <button onClick={() => setReviewing(assignment.id)} className="px-4 py-2 rounded-xl text-sm font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100">
+              <button onClick={() => setReviewing(assignment.id)} className={`btn btn-sm mr-1 ${assignment.toGrade > 0 ? "btn-primary" : "btn-secondary"}`}>
                 {assignment.toGrade > 0 ? `${assignment.toGrade} to grade` : `${assignment.handedIn} handed in`}
               </button>
             )}
-            <button onClick={() => edit(assignment)} aria-label={`Edit ${assignment.title}`} className="p-2 rounded-lg text-gray-600 hover:bg-gray-100">
-              <Pencil className="w-4 h-4" />
-            </button>
-            <button onClick={() => setDeleting(assignment)} aria-label={`Delete ${assignment.title}`} className="p-2 rounded-lg text-red-600 hover:bg-red-50">
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <IconButton label={`Edit ${assignment.title}`} icon={Pencil} onClick={() => edit(assignment)} />
+            <IconButton label={`Delete ${assignment.title}`} icon={Trash2} onClick={() => setDeleting(assignment)} />
           </li>
         ))}
       </ul>

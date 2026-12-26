@@ -23,9 +23,9 @@ const TeacherCalendar = () => {
   };
 
   return (
-    <div className="max-w-7xl mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900">Calendar</h1>
-      <p className="text-sm text-gray-500 mt-1 mb-6">Your live classes, and when assignments are due. Students get a reminder 30 minutes before a class.</p>
+    <div>
+      <h1 className="text-2xl font-bold text-slate-900">Calendar</h1>
+      <p className="text-sm text-slate-500 mt-1 mb-6">Your live classes, and when assignments are due. Students get a reminder 30 minutes before a class.</p>
       <Calendar
         version={version}
         onManage={setOpen}
@@ -34,7 +34,7 @@ const TeacherCalendar = () => {
             onClick={() => setForm({})}
             disabled={courses.length === 0}
             title={courses.length === 0 ? "Create a course first" : undefined}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50"
+            className="btn btn-primary inline-flex"
           >
             <Plus className="w-4 h-4" /> Plan a live class
           </button>

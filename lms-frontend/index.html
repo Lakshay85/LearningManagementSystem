@@ -9,7 +9,20 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="shortcut icon" href="/favicon.ico" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LMS Enterprise - Intelligent Learning Platform</title>
+  <meta name="description" content="Courses, live classes, quizzes and an AI tutor that answers from your own course material." />
+  <meta name="theme-color" content="#0e1729" />
+  <title>LMS Enterprise</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap" />
+  <script>
+    // Before the first paint, so that a dark screen never flashes white
+    (function () {
+      var choice = localStorage.getItem("appearance") || "light";
+      var dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+    })();
+  </script>
 </head>
 
 <body>

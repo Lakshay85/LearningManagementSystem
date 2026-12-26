@@ -30,7 +30,7 @@ const VerifyEmail = () => {
       {result ? (
         <AccountNotice isError={result.isError}>{result.text}</AccountNotice>
       ) : (
-        <p role="status" className="text-sm text-text-sub">One moment...</p>
+        <p role="status" className="text-sm text-slate-600">One moment...</p>
       )}
     </AccountPage>
   );

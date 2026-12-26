@@ -2,7 +2,6 @@ import os
 import re
 import time
 import random
-import uuid
 from typing import List, Dict, Any, Tuple, Optional
 from groq import AsyncGroq
 
@@ -12,7 +11,6 @@ from app.intent.types import (
     ConfidenceLevel,
     DEFAULT_INTENT_DETECTION_CONFIG,
     DEFAULT_CACHE_CONFIG,
-    DEFAULT_CONTEXT_CONFIG,
     DEFAULT_RESPONSE_CONFIG,
     CONVERSATIONAL_INTENTS,
     RETRIEVAL_INTENTS
@@ -84,14 +82,8 @@ Your polite redirect:""",
     
     QueryIntent.TOO_LONG: "The query was too long. Respond briefly asking the student to shorten their question.",
     
-    QueryIntent.CLARIFICATION: """You are a teaching assistant. The student needs clarification.
-Based on the conversation context, ask a specific clarifying question to understand what they need.
-
-{context}
-Current message: {query}
-
-Your clarifying question:""",
-    
+    # Answered from the course material, like every question
+    QueryIntent.CLARIFICATION: "",
     QueryIntent.FOLLOW_UP: "",
     QueryIntent.QUESTION: ""
 }
@@ -246,143 +238,10 @@ class IntentCacheService:
             "hitRate": self.stats["hits"] / total if total > 0 else 0.0
         }
 
-# ==================== Context Service ====================
-
-class ConversationMessage:
-    def __init__(self, role: str, content: str, intent: Optional[QueryIntent] = None):
-        self.id = str(uuid.uuid4())
-        self.role = role
-        self.content = content
-        self.timestamp = time.time()
-        self.intent = intent
-
-    def to_dict(self) -> dict:
-        return {
-            "id": self.id,
-            "role": self.role,
-            "content": self.content,
-            "timestamp": self.timestamp,
-            "intent": self.intent.value if isinstance(self.intent, QueryIntent) else self.intent
-        }
-
-class ConversationContext:
-    def __init__(self, session_id: str):
-        self.sessionId = session_id
-        self.messages: List[ConversationMessage] = []
-        self.lastActivityAt = time.time()
-
-class ConversationContextService:
-    def __init__(self):
-        self.contexts: Dict[str, ConversationContext] = {}
-        self.config = {
-            "maxHistorySize": int(os.getenv("CONVERSATION_HISTORY_SIZE", str(DEFAULT_CONTEXT_CONFIG["maxHistorySize"]))),
-            "sessionTimeoutMs": int(os.getenv("SESSION_TIMEOUT_MS", str(DEFAULT_CONTEXT_CONFIG["sessionTimeoutMs"])))
-        }
-
-    def get_or_create_context(self, session_id: str) -> ConversationContext:
-        context = self.contexts.get(session_id)
-        now = time.time()
-
-        if not context:
-            context = ConversationContext(session_id)
-            self.contexts[session_id] = context
-            print(f"📂 Created new conversation context for session: {session_id}")
-        else:
-            if (now - context.lastActivityAt) * 1000 > self.config["sessionTimeoutMs"]:
-                context = ConversationContext(session_id)
-                self.contexts[session_id] = context
-                print(f"♻️ Session expired, created fresh context for: {session_id}")
-        return context
-
-    def add_user_message(self, session_id: str, content: str, intent: Optional[QueryIntent] = None) -> ConversationMessage:
-        context = self.get_or_create_context(session_id)
-        msg = ConversationMessage(role="user", content=content, intent=intent)
-        context.messages.append(msg)
-        context.lastActivityAt = time.time()
-        
-        self.enforce_history_limit(context)
-        return msg
-
-    def add_assistant_message(self, session_id: str, content: str) -> ConversationMessage:
-        context = self.get_or_create_context(session_id)
-        msg = ConversationMessage(role="assistant", content=content)
-        context.messages.append(msg)
-        context.lastActivityAt = time.time()
-        
-        self.enforce_history_limit(context)
-        return msg
-
-    def get_recent_messages(self, session_id: str, count: Optional[int] = None) -> List[ConversationMessage]:
-        context = self.contexts.get(session_id)
-        if not context:
-            return []
-
-        if count and count < len(context.messages):
-            return context.messages[-count:]
-        return list(context.messages)
-
-    def get_last_user_question(self, session_id: str) -> Optional[ConversationMessage]:
-        context = self.contexts.get(session_id)
-        if not context:
-            return None
-
-        for msg in reversed(context.messages):
-            if msg.role == "user" and (msg.intent == QueryIntent.QUESTION or msg.intent == "question"):
-                return msg
-        return None
-
-    def build_context_summary(self, session_id: str, max_messages: int = 6) -> str:
-        messages = self.get_recent_messages(session_id, max_messages)
-        if not messages:
-            return ""
-
-        formatted = []
-        for msg in messages:
-            role = "Student" if msg.role == "user" else "Assistant"
-            formatted.append(f"{role}: {msg.content}")
-
-        return f"Previous conversation:\n{chr(10).join(formatted)}\n---\n"
-
-    def is_likely_follow_up(self, session_id: str, query: str) -> bool:
-        context = self.contexts.get(session_id)
-        if not context or len(context.messages) < 2:
-            return False
-
-        lowercase_query = query.lower()
-        follow_up_indicators = [
-            'more about', 'tell me more', 'what about', 'how about',
-            'and what', 'can you explain', 'what else', 'anything else',
-            'continue', 'go on', 'elaborate', 'expand on',
-            'that', 'this', 'it', 'those', 'these'
-        ]
-        return any(indicator in lowercase_query for indicator in follow_up_indicators)
-
-    def enforce_history_limit(self, context: ConversationContext):
-        max_size = self.config["maxHistorySize"]
-        if len(context.messages) > max_size:
-            context.messages = context.messages[-max_size:]
-
-    def cleanup_expired_sessions(self):
-        now = time.time()
-        cleaned = 0
-        for session_id, context in list(self.contexts.items()):
-            if (now - context.lastActivityAt) * 1000 > self.config["sessionTimeoutMs"]:
-                self.contexts.pop(session_id, None)
-                cleaned += 1
-        if cleaned > 0:
-            print(f"🧹 Cleaned up {cleaned} expired conversation sessions")
-
-    def clear_session(self, session_id: str):
-        self.contexts.pop(session_id, None)
-
-    def get_active_session_count(self) -> int:
-        return len(self.contexts)
-
 # ==================== Response Generator Service ====================
 
 class ResponseGeneratorService:
-    def __init__(self, context_service: ConversationContextService):
-        self.context_service = context_service
+    def __init__(self):
         self.api_key = settings.GROQ_API_KEY
         if not self.api_key:
             raise ValueError("GROQ_API_KEY is not set")
@@ -398,8 +257,7 @@ class ResponseGeneratorService:
     async def generate_response(
         self,
         intent: QueryIntent,
-        query: str,
-        session_id: Optional[str] = None
+        query: str
     ) -> str:
         print(f"🎨 Generating response for intent: {intent}")
 
@@ -407,7 +265,7 @@ class ResponseGeneratorService:
             return self.get_fallback_response(intent)
 
         try:
-            prompt = self.build_prompt(intent, query, session_id)
+            prompt = self.build_prompt(intent, query)
             if not prompt:
                 return self.get_fallback_response(intent)
 
@@ -427,18 +285,9 @@ class ResponseGeneratorService:
             print(f"❌ Response generation failed: {str(e)}")
             return self.get_fallback_response(intent)
 
-    def build_prompt(self, intent: QueryIntent, query: str, session_id: Optional[str] = None) -> Optional[str]:
+    def build_prompt(self, intent: QueryIntent, query: str) -> Optional[str]:
         template = INTENT_PROMPTS.get(intent)
-        if not template:
-            return None
-
-        prompt = template.replace("{query}", query)
-
-        if session_id and intent == QueryIntent.CLARIFICATION:
-            ctx_summary = self.context_service.build_context_summary(session_id, 4)
-            prompt = prompt.replace("{context}", ctx_summary)
-
-        return prompt
+        return template.replace("{query}", query) if template else None
 
     def get_fallback_response(self, intent: QueryIntent) -> str:
         res_list = FALLBACK_RESPONSES.get(intent)
@@ -471,9 +320,8 @@ Your brief, helpful response:"""
 # ==================== Intent Detection Service ====================
 
 class IntentDetectionService:
-    def __init__(self, cache_service: IntentCacheService, context_service: ConversationContextService):
+    def __init__(self, cache_service: IntentCacheService):
         self.cache_service = cache_service
-        self.context_service = context_service
         self.api_key = settings.GROQ_API_KEY
         if not self.api_key:
             raise ValueError("GROQ_API_KEY is not set")
@@ -490,7 +338,7 @@ class IntentDetectionService:
         self.model = settings.GROQ_MODEL or os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
         print("🎯 Intent Detection Service initialized")
 
-    async def classify_intent(self, query: str, session_id: Optional[str] = None) -> dict:
+    async def classify_intent(self, query: str) -> dict:
         start_time = time.time()
 
         validation = self.validate_query(query)
@@ -505,18 +353,6 @@ class IntentDetectionService:
             print(f"✅ Cache hit for intent: {cached['intent']}")
             cached["processingTimeMs"] = int((time.time() - start_time) * 1000)
             return cached
-
-        if session_id and self.context_service.is_likely_follow_up(session_id, normalized):
-            res = {
-                "intent": QueryIntent.FOLLOW_UP.value,
-                "confidence": 0.85,
-                "confidenceLevel": ConfidenceLevel.HIGH.value,
-                "reasoning": "Detected follow-up indicators with conversation context",
-                "fromCache": False,
-                "processingTimeMs": int((time.time() - start_time) * 1000)
-            }
-            self.cache_service.set(normalized, res)
-            return res
 
         try:
             classification = await self.classify_with_llm(normalized)
@@ -677,6 +513,5 @@ class IntentDetectionService:
 
 # Singleton service instances
 intent_cache_service = IntentCacheService()
-conversation_context_service = ConversationContextService()
-response_generator_service = ResponseGeneratorService(conversation_context_service)
-intent_detection_service = IntentDetectionService(intent_cache_service, conversation_context_service)
+response_generator_service = ResponseGeneratorService()
+intent_detection_service = IntentDetectionService(intent_cache_service)

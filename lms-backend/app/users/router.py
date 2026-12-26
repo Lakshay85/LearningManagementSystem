@@ -4,6 +4,7 @@ from typing import Optional
 
 from app.database import get_db
 from app.auth.dependencies import get_current_user, require_faculty
+from app.models.enums import VideoVisibility
 from app.users.service import UserService
 
 users_router = APIRouter(prefix="/users", tags=["Users"])
@@ -38,6 +39,7 @@ async def get_all_content(
     limit: str = "12",
     search: Optional[str] = None,
     fileType: Optional[str] = None,
+    visibility: Optional[VideoVisibility] = None,
     timeRange: Optional[str] = None,
     sizeRange: Optional[str] = None,
     sortBy: str = "newest",
@@ -62,6 +64,7 @@ async def get_all_content(
         limit=limit_val,
         search=search,
         file_type=fileType,
+        visibility=visibility.value if visibility else None,
         time_range=timeRange,
         size_range=sizeRange,
         sort_by=sortBy

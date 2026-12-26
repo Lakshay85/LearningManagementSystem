@@ -28,32 +28,32 @@ const Transcript = ({ segments, playbackRef, onSeek }) => {
 
   return (
     <div>
-      <div className="sticky top-0 bg-white p-4 pb-3 border-b border-gray-100">
+      <div className="sticky top-0 bg-surface p-4 pb-3 border-b border-slate-100">
         <input
           type="search"
           aria-label="Search in the transcript"
           placeholder="Search in the transcript"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="w-full px-3 py-2 text-sm rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="input"
         />
       </div>
-      {lines.length === 0 && <p className="p-4 text-sm text-gray-500">Nothing found.</p>}
+      {lines.length === 0 && <p className="p-4 text-sm text-slate-500">Nothing found.</p>}
       <ol className="p-2">
         {lines.map((line) => (
           <li key={line.start} ref={line === current ? currentRef : undefined}>
             <button
               onClick={() => onSeek(line.start)}
               aria-current={line === current ? "true" : undefined}
-              className={`w-full text-left px-3 py-2 rounded-lg flex gap-3 text-sm ${line === current ? "bg-indigo-50 text-gray-900" : "text-gray-700 hover:bg-gray-50"}`}
+              className={`w-full text-left px-3 py-2 rounded-lg flex gap-3 text-sm ${line === current ? "bg-brand-50 text-slate-900" : "text-slate-700 hover:bg-slate-50"}`}
             >
-              <span className="text-xs font-semibold text-indigo-700 tabular-nums pt-0.5 shrink-0">{formatTimestamp(line.start)}</span>
+              <span className="text-xs font-semibold text-brand-700 tabular-nums pt-0.5 shrink-0">{formatTimestamp(line.start)}</span>
               <span>{line.text}</span>
             </button>
           </li>
         ))}
       </ol>
-      <p className="px-5 pb-4 text-xs text-gray-500">Written by AI. It can contain mistakes.</p>
+      <p className="px-5 pb-4 text-xs text-slate-500">Written by AI. It can contain mistakes.</p>
     </div>
   );
 };

@@ -14,22 +14,18 @@ import FacultyDashboard from "./faculty/dashboard/FacultyDashboard";
 import AdminDashboard from "./admin/dashboard/AdminDashboard";
 import ParentDashboard from "./parent/ParentDashboard";
 import ParentSignup from "./parent/ParentSignup";
-import CertificatePage from "./components/CertificatePage";
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
 import VerifyEmail from "./components/VerifyEmail";
 import LmsLogo from "./components/common/LmsLogo";
+import { Toaster } from "./components/ui/toast";
 
 /**
  * Loading component shown during auth check
  */
 const LoadingScreen = () => (
-  <div className="min-h-screen flex items-center justify-center bg-gray-50">
-    <div className="flex flex-col items-center gap-4">
-      <LmsLogo size={52} className="animate-pulse" />
-      <div className="w-8 h-8 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-      <p className="text-gray-600 font-medium text-sm">Loading LMS Enterprise...</p>
-    </div>
+  <div role="status" aria-label="Loading" className="min-h-dvh grid place-items-center bg-canvas">
+    <LmsLogo size={44} className="animate-pulse" />
   </div>
 );
 
@@ -113,8 +109,6 @@ const AppRoutes = () => {
           </PublicRoute>
         }
       />
-      {/* Open to everyone, signed in or not: this is how a certificate is checked */}
-      <Route path="/certificate/:code" element={<CertificatePage />} />
       {/* Links from emails work whether or not someone is signed in */}
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -151,6 +145,7 @@ const AppRoutes = () => {
           </RoleRoute>
         }
       />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
@@ -160,6 +155,7 @@ function App() {
     <Router>
       <AuthProvider>
         <AppRoutes />
+        <Toaster />
       </AuthProvider>
     </Router>
   );

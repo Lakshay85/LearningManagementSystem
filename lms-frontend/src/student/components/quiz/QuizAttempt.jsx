@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, Clock, Loader2, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock } from "lucide-react";
+import ConfirmationModal from "../../../components/common/ConfirmationModal";
+import { Button, Notice } from "../../../components/ui";
 import studentApi from "../../../utils/studentApi";
 import { formatCountdown } from "./quizStatus";
 
@@ -90,67 +92,40 @@ const QuizAttempt = ({ quiz, attempt, onFinished, onEnded }) => {
   const unanswered = questions.length - answered;
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 py-6 pb-16">
-      <div className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm sticky top-0 z-10">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-gray-900 truncate">{quiz.title}</h2>
-            <p className="text-sm text-gray-500 mt-0.5">
-              {answered} of {questions.length} answered
-              <span className="mx-2" aria-hidden="true">•</span>
-              <span className={saveState === "failed" ? "text-red-700" : ""} aria-live="polite">
-                {saveState === "saving" ? "Saving…" : saveState === "failed" ? "Not saved. Check your connection" : "Answers saved"}
-              </span>
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {timed && (
-              <span
-                role="timer"
-                aria-label="Time left"
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold tabular-nums ${
-                  secondsLeft <= HURRY_SECONDS ? "bg-rose-100 text-rose-800" : "bg-gray-100 text-gray-800"
-                }`}
-              >
-                <Clock className="w-4 h-4" />
-                {formatCountdown(secondsLeft)}
-              </span>
-            )}
-            <button
-              onClick={() => setConfirming(true)}
-              disabled={submitting}
-              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 transition"
-            >
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-              Submit
-            </button>
-          </div>
+    <div className="max-w-3xl mx-auto">
+      <div className="card shadow-sm sticky top-0 z-10 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+        <div className="min-w-0">
+          <h2 className="font-semibold truncate">{quiz.title}</h2>
+          <p className="text-[0.8125rem] text-slate-500">
+            {answered} of {questions.length} answered,{" "}
+            <span className={saveState === "failed" ? "text-red-700 font-medium" : ""} aria-live="polite">
+              {saveState === "saving" ? "saving" : saveState === "failed" ? "not saved, check your connection" : "saved"}
+            </span>
+          </p>
         </div>
-        <span className="sr-only" aria-live="assertive">
-          {timed && secondsLeft <= HURRY_SECONDS && secondsLeft > 0 ? "Less than one minute left" : ""}
-        </span>
+        <div className="flex items-center gap-3">
+          {timed && (
+            <span role="timer" aria-label="Time left" className={`inline-flex items-center gap-2 h-9 px-3 rounded-lg font-semibold tnum ${secondsLeft <= HURRY_SECONDS ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-800"}`}>
+              <Clock className="w-4 h-4" aria-hidden="true" /> {formatCountdown(secondsLeft)}
+            </span>
+          )}
+          <Button variant="primary" loading={submitting} onClick={() => setConfirming(true)}>Hand in</Button>
+        </div>
+        <span className="sr-only" aria-live="assertive">{timed && secondsLeft <= HURRY_SECONDS && secondsLeft > 0 ? "Less than one minute left" : ""}</span>
       </div>
 
-      {error && (
-        <div role="alert" className="flex items-center gap-2 p-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-2xl">
-          <AlertCircle className="w-5 h-5 shrink-0" /> {error}
-        </div>
-      )}
+      {error && <Notice className="mt-4">{error}</Notice>}
 
-      <div className="p-8 rounded-3xl bg-white border border-gray-100 shadow-sm space-y-6">
-        <nav aria-label="Questions" className="flex flex-wrap gap-1.5 pb-4 border-b border-gray-100">
+      <div className="card mt-4 p-5 sm:p-8">
+        <nav aria-label="Questions" className="flex flex-wrap gap-1.5">
           {questions.map((q, i) => (
             <button
               key={q.id}
               onClick={() => setIndex(i)}
               aria-current={i === index ? "step" : undefined}
               aria-label={`Question ${i + 1}, ${answers[q.id] ? "answered" : "not answered"}`}
-              className={`w-9 h-9 rounded-lg text-sm font-semibold transition ${
-                i === index
-                  ? "bg-indigo-600 text-white"
-                  : answers[q.id]
-                    ? "bg-emerald-100 text-emerald-800"
-                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              className={`w-9 h-9 rounded-lg border text-sm font-semibold tnum transition-colors ${
+                i === index ? "border-brand-600 bg-brand-600 text-white" : answers[q.id] ? "border-brand-200 bg-brand-50 text-brand-700" : "border-line text-slate-600 hover:border-slate-300"
               }`}
             >
               {i + 1}
@@ -158,93 +133,46 @@ const QuizAttempt = ({ quiz, attempt, onFinished, onEnded }) => {
           ))}
         </nav>
 
-        <fieldset>
-          <legend className="text-lg font-semibold text-gray-900 leading-relaxed mb-5">{question.questionText}</legend>
-          <div className="space-y-3">
+        <fieldset className="mt-7">
+          <legend className="text-xl leading-snug font-semibold text-pretty">{question.questionText}</legend>
+          <div className="mt-5 space-y-2.5">
             {question.options.map((option) => {
               const selected = answers[question.id] === option;
               return (
-                <label
-                  key={option}
-                  className={`p-4 rounded-2xl border flex items-center gap-4 cursor-pointer transition focus-within:ring-2 focus-within:ring-indigo-500 ${
-                    selected ? "border-indigo-600 bg-indigo-50" : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name={question.id}
-                    checked={selected}
-                    onChange={() => choose(option)}
-                    disabled={submitting}
-                    className="size-4 accent-indigo-600"
-                  />
-                  <span className="text-sm font-medium text-gray-800 flex-1">{option}</span>
+                <label key={option} className={`flex items-center gap-3.5 px-4 py-3.5 rounded-xl border cursor-pointer transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand-500 ${selected ? "border-brand-500 bg-brand-50" : "border-line hover:border-slate-300 hover:bg-slate-50"}`}>
+                  <input type="radio" name={question.id} checked={selected} onChange={() => choose(option)} disabled={submitting} className="size-4 outline-none" />
+                  <span className={`flex-1 text-[0.9375rem] ${selected ? "font-medium text-slate-900" : "text-slate-800"}`}>{option}</span>
                 </label>
               );
             })}
           </div>
         </fieldset>
 
-        <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-          <button
-            onClick={() => setIndex(index - 1)}
-            disabled={index === 0}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 disabled:opacity-30"
-          >
-            <ChevronLeft className="w-4 h-4" /> Previous
-          </button>
+        <div className="flex items-center justify-between mt-8">
+          <Button variant="ghost" icon={ChevronLeft} disabled={index === 0} onClick={() => setIndex(index - 1)}>Previous</Button>
           {index < questions.length - 1 ? (
-            <button
-              onClick={() => setIndex(index + 1)}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700"
-            >
-              Next <ChevronRight className="w-4 h-4" />
-            </button>
+            <button onClick={() => setIndex(index + 1)} className="btn btn-secondary">Next <ChevronRight aria-hidden="true" /></button>
           ) : (
-            <button
-              onClick={() => setConfirming(true)}
-              disabled={submitting}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60"
-            >
-              <CheckCircle2 className="w-4 h-4" /> Finish
-            </button>
+            <Button variant="primary" disabled={submitting} onClick={() => setConfirming(true)}>Finish</Button>
           )}
         </div>
       </div>
 
-      {confirming && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
-          <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-6">
-            <h3 id="submit-title" className="text-lg font-bold text-gray-900">Submit your answers?</h3>
-            <p className="text-sm text-gray-600 mt-2">
-              {unanswered === 0
-                ? "You answered every question."
-                : `${unanswered} ${unanswered === 1 ? "question is" : "questions are"} not answered yet.`}{" "}
-              {attemptsAfter === 0
-                ? "This is your last attempt."
-                : attemptsAfter === null
-                  ? "You can try again if you don't pass."
-                  : `If you don't pass, you can try again ${attemptsAfter} more ${attemptsAfter === 1 ? "time" : "times"}.`}
-            </p>
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setConfirming(false)}
-                disabled={submitting}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200"
-              >
-                Keep working
-              </button>
-              <button
-                onClick={submit}
-                disabled={submitting}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 inline-flex items-center justify-center gap-2"
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />} Submit
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmationModal
+        isOpen={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={submit}
+        title="Hand in your answers?"
+        message={`${unanswered === 0 ? "You answered every question." : `${unanswered} ${unanswered === 1 ? "question is" : "questions are"} not answered yet.`} ${
+          attemptsAfter === 0
+            ? "This is your last attempt."
+            : attemptsAfter === null
+              ? "You can try again if you don't pass."
+              : `If you don't pass, you can try again ${attemptsAfter} more ${attemptsAfter === 1 ? "time" : "times"}.`
+        }`}
+        confirmText="Hand in"
+        cancelText="Keep working"
+      />
     </div>
   );
 };

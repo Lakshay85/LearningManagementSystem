@@ -1,6 +1,7 @@
 import { useState } from "react";
 import authApi from "../utils/authApi";
-import AccountPage, { AccountNotice, accountButton, accountInput } from "./AccountPage";
+import AccountPage, { AccountNotice } from "./AccountPage";
+import { Button, Field } from "./ui";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -34,22 +35,9 @@ const ForgotPassword = () => {
         </AccountNotice>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="block text-sm font-bold mb-2">Email address</label>
-            <input
-              id="email"
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={accountInput}
-            />
-          </div>
+          <Field id="email" label="Email"><input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="input input-lg" /></Field>
           {error && <AccountNotice isError>{error}</AccountNotice>}
-          <button type="submit" disabled={sending} className={accountButton}>
-            {sending ? "Sending..." : "Send link"}
-          </button>
+          <Button type="submit" variant="primary" size="lg" loading={sending} className="w-full">Send the link</Button>
         </form>
       )}
     </AccountPage>

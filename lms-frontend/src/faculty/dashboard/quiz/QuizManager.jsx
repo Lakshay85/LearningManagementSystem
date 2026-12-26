@@ -1,27 +1,15 @@
 import { useState, useEffect } from "react";
 import ConfirmationModal from "../../../components/common/ConfirmationModal";
-import {
-  HelpCircle,
-  Plus,
-  Sparkles,
-  Search,
-  Filter,
-  MoreVertical,
-  Edit2,
-  Trash2,
-  Eye,
-  Send,
-  Archive,
-  Users,
-  CheckCircle2,
-  Clock,
-  AlertCircle,
-  BookOpen,
-  Loader2
-} from "lucide-react";
+import { Archive, ClipboardCheck, Globe, Pencil, Plus, Search, Sparkles, Trash2 } from "lucide-react";
+import Modal from "../../../components/common/Modal";
+import { Badge, Button, EmptyState, Field, Notice, PageHeader, Spinner, Tabs } from "../../../components/ui";
+import { DataTable, RowMenu, Td } from "../../../components/ui/DataTable";
 import facultyApi from "../../../utils/facultyApi";
 import CustomSelect from "../../../components/common/CustomSelect";
 import QuizAIGenerator from "./QuizAIGenerator";
+import { toast } from "../../../components/ui/toast";
+
+const STATUS = { draft: ["Draft", "neutral"], published: ["Published", "good"], archived: ["Archived", "neutral"] };
 
 export default function QuizManager({ setActiveTab, setEditingQuizId, setViewingQuizId }) {
   const [courses, setCourses] = useState([]);
@@ -39,7 +27,6 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
   const [newQuizTitle, setNewQuizTitle] = useState("");
   const [newQuizDesc, setNewQuizDesc] = useState("");
   const [creatingBlank, setCreatingBlank] = useState(false);
-  const [activeMenuQuizId, setActiveMenuQuizId] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
 
   // 1. Fetch faculty courses
@@ -105,7 +92,7 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
       if (setEditingQuizId) setEditingQuizId(created.id);
       setActiveTab("quiz-builder");
     } catch (err) {
-      alert(err?.response?.data?.detail || "Failed to create quiz");
+      toast.error(err?.response?.data?.detail || "Failed to create quiz");
     } finally {
       setCreatingBlank(false);
     }
@@ -117,7 +104,7 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
       await facultyApi.publishQuiz(quizId);
       fetchQuizzes(selectedCourseId);
     } catch (err) {
-      alert(err?.response?.data?.detail || "Failed to publish quiz");
+      toast.error(err?.response?.data?.detail || "Failed to publish quiz");
     }
   };
 
@@ -125,7 +112,7 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
     setConfirmAction({
       type: "archive",
       quizId,
-      title: "Archive Quiz",
+      title: "Archive quiz",
       message: "Archive this quiz? It will no longer accept student submissions.",
       confirmText: "Archive",
       isDanger: false
@@ -136,7 +123,7 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
     setConfirmAction({
       type: "delete",
       quizId,
-      title: "Delete Quiz",
+      title: "Delete quiz",
       message: "Are you sure you want to delete this quiz? This action cannot be undone.",
       confirmText: "Delete",
       isDanger: true
@@ -153,7 +140,7 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
       }
       fetchQuizzes(selectedCourseId);
     } catch (err) {
-      alert(err?.response?.data?.detail || `Failed to ${confirmAction.type} quiz`);
+      toast.error(err?.response?.data?.detail || `Failed to ${confirmAction.type} quiz`);
     } finally {
       setConfirmAction(null);
     }
@@ -168,265 +155,82 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
     return matchesSearch && matchesStatus;
   });
 
-  const totalCount = quizzes.length;
-  const publishedCount = quizzes.filter((q) => q.status === "published").length;
-  const draftCount = quizzes.filter((q) => q.status === "draft").length;
-  const archivedCount = quizzes.filter((q) => q.status === "archived").length;
-
-  const statusStyles = {
-    draft: "bg-amber-50 text-amber-700 border-amber-200",
-    published: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    archived: "bg-rose-50 text-rose-700 border-rose-200",
+  const countOf = (status) => quizzes.filter((q) => q.status === status).length;
+  const openQuiz = (quiz, tab) => {
+    if (tab === "quiz-builder") setEditingQuizId?.(quiz.id);
+    else setViewingQuizId?.(quiz.id);
+    setActiveTab(tab);
   };
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-16 animate-fadeIn">
-      {/* Top Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-black tracking-tight text-gray-900">
-            Quizzes & Assessments
-          </h1>
-          <p className="text-sm text-gray-500 mt-1">
-            Build AI-generated quizzes grounded in uploaded documents, edit questions, and track student results.
-          </p>
-        </div>
+    <div>
+      <PageHeader title="Quizzes" description="Write questions yourself, or let the AI draft them from your course documents and check them.">
+        <Button icon={Plus} disabled={!selectedCourseId} onClick={() => setIsCreateModalOpen(true)}>Empty quiz</Button>
+        <Button variant="primary" icon={Sparkles} disabled={!selectedCourseId} onClick={() => setIsAiModalOpen(true)}>Draft with AI</Button>
+      </PageHeader>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setIsAiModalOpen(true)}
-            disabled={!selectedCourseId}
-            className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-700 hover:from-emerald-700 hover:to-teal-700 rounded-2xl shadow-md shadow-emerald-600/20 transition disabled:opacity-50"
-          >
-            <Sparkles className="w-4 h-4 text-amber-200 animate-pulse" />
-            Generate with AI
-          </button>
-          <button
-            onClick={() => setIsCreateModalOpen(true)}
-            disabled={!selectedCourseId}
-            className="flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-gray-700 bg-white hover:bg-gray-50 border border-gray-200 rounded-2xl shadow-sm transition disabled:opacity-50"
-          >
-            <Plus className="w-4 h-4 text-emerald-600" />
-            Create Blank
-          </button>
-        </div>
-      </div>
+      {error && <Notice className="mb-5">{error}</Notice>}
+      {!loadingCourses && courses.length === 0 && <div className="card"><EmptyState icon={ClipboardCheck} title="Create a course first" description="Every quiz belongs to a course." /></div>}
 
-      {error && (
-        <div role="alert" className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-sm text-rose-700">
-          {error}
-        </div>
-      )}
-
-      {/* Course Selection & Filter Toolbar */}
-      <div className="p-5 rounded-3xl bg-white border border-gray-100 shadow-sm space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          {/* Course Selector */}
-          <div className="flex items-center gap-3 min-w-[280px]">
-            <BookOpen className="w-5 h-5 text-emerald-600 flex-shrink-0" />
-            <div className="flex-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-0.5">
-                Select Course
-              </label>
-              {loadingCourses ? (
-                <div className="text-xs text-gray-400">Loading courses...</div>
-              ) : courses.length === 0 ? (
-                <div className="text-xs text-amber-600 font-medium">No courses found</div>
-              ) : (
-                <CustomSelect
-                  value={selectedCourseId}
-                  onChange={(e) => setSelectedCourseId(e.target.value)}
-                  size="sm"
-                  className="bg-gray-50 border-gray-200"
-                >
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.title}
-                    </option>
-                  ))}
-                </CustomSelect>
-              )}
+      {courses.length > 0 && (
+        <div className="card overflow-hidden">
+          <div className="flex flex-wrap gap-2.5 p-3.5">
+            <CustomSelect aria-label="Course" value={selectedCourseId} onChange={(e) => setSelectedCourseId(e.target.value)} options={courses.map((c) => ({ value: c.id, label: c.title }))} className="w-full sm:w-72" />
+            <div className="relative flex-1 min-w-56">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+              <input type="search" aria-label="Search quizzes" placeholder="Search quizzes" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="input pl-9" />
             </div>
           </div>
-
-          {/* Search Bar */}
-          <div className="relative flex-1 max-w-md">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search quizzes by title or keywords..."
-              className="w-full pl-10 pr-4 py-2 text-xs bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500"
-            />
-          </div>
-        </div>
-
-        {/* Status Filter Tabs */}
-        <div className="flex items-center justify-between border-t border-gray-100 pt-3 text-xs">
-          <div className="flex items-center gap-2">
-            {[
-              { id: "all", label: "All Quizzes", count: totalCount },
-              { id: "published", label: "Published", count: publishedCount },
-              { id: "draft", label: "Drafts", count: draftCount },
-              { id: "archived", label: "Archived", count: archivedCount },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setStatusFilter(tab.id)}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold transition ${
-                  statusFilter === tab.id
-                    ? "bg-emerald-50 text-emerald-700"
-                    : "text-gray-500 hover:text-gray-800 hover:bg-gray-50"
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white border border-gray-200">
-                  {tab.count}
-                </span>
-              </button>
-            ))}
-          </div>
-
-          <span className="text-[11px] text-gray-400 font-medium">
-            Showing {filteredQuizzes.length} of {totalCount}
-          </span>
-        </div>
-      </div>
-
-      {/* Quizzes Grid */}
-      {loadingQuizzes ? (
-        <div className="flex flex-col items-center justify-center min-h-[300px]">
-          <Loader2 className="w-8 h-8 text-emerald-600 animate-spin mb-3" />
-          <p className="text-xs text-gray-500 font-medium">Loading course quizzes...</p>
-        </div>
-      ) : filteredQuizzes.length === 0 ? (
-        <div className="p-16 text-center bg-white rounded-3xl border border-gray-100 shadow-sm">
-          <HelpCircle className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-          <h3 className="text-base font-bold text-gray-800">No quizzes found</h3>
-          <p className="text-xs text-gray-400 mt-1 mb-5 max-w-sm mx-auto">
-            {searchQuery
-              ? "No quizzes matched your search query. Try changing your search keywords."
-              : "There are no quizzes created for this course yet. Use AI generation or create one manually!"}
-          </p>
-          <div className="flex items-center justify-center gap-3">
-            <button
-              onClick={() => setIsAiModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition"
-            >
-              <Sparkles className="w-4 h-4 text-amber-200" />
-              Generate with AI
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredQuizzes.map((q) => (
-            <div
-              key={q.id}
-              className="p-6 rounded-3xl bg-white border border-gray-100 shadow-sm hover:shadow-md hover:border-gray-200 transition-all flex flex-col justify-between space-y-4 group"
-            >
-              <div>
-                {/* Status + Menu */}
-                <div className="flex items-center justify-between mb-3 relative">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                      statusStyles[q.status] || statusStyles.draft
-                    }`}
-                  >
-                    {q.status}
-                  </span>
-
-                  <div className="relative">
-                    <button
-                      onClick={() =>
-                        setActiveMenuQuizId(activeMenuQuizId === q.id ? null : q.id)
-                      }
-                      className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-
-                    {activeMenuQuizId === q.id && (
-                      <div className="absolute right-0 top-8 z-30 w-44 bg-white rounded-2xl shadow-xl border border-gray-100 p-1 text-xs animate-fadeIn">
-                        {q.status === "draft" && (
-                          <button
-                            onClick={() => {
-                              handlePublishQuiz(q.id);
-                              setActiveMenuQuizId(null);
-                            }}
-                            className="w-full text-left px-3 py-2 text-emerald-700 hover:bg-emerald-50 rounded-xl flex items-center gap-2"
-                          >
-                            <Send className="w-3.5 h-3.5" /> Publish Quiz
-                          </button>
-                        )}
-                        {q.status === "published" && (
-                          <button
-                            onClick={() => {
-                              handleArchiveQuiz(q.id);
-                              setActiveMenuQuizId(null);
-                            }}
-                            className="w-full text-left px-3 py-2 text-amber-700 hover:bg-amber-50 rounded-xl flex items-center gap-2"
-                          >
-                            <Archive className="w-3.5 h-3.5" /> Archive Quiz
-                          </button>
-                        )}
-                        <button
-                          onClick={() => {
-                            handleDeleteQuiz(q.id);
-                            setActiveMenuQuizId(null);
-                          }}
-                          className="w-full text-left px-3 py-2 text-rose-600 hover:bg-rose-50 rounded-xl flex items-center gap-2"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Delete Quiz
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <h3 className="text-base font-bold text-gray-900 group-hover:text-emerald-600 transition line-clamp-2">
-                  {q.title}
-                </h3>
-                <p className="text-xs text-gray-500 mt-1 line-clamp-2">
-                  {q.description || "No specific instructions provided."}
-                </p>
-              </div>
-
-              {/* Meta information */}
-              <div className="space-y-4 pt-3 border-t border-gray-100">
-                <div className="flex items-center justify-between text-xs text-gray-500">
-                  <span className="font-semibold text-gray-700">
-                    {q.totalQuestions || (q.questions ? q.questions.length : 0)} Questions
-                  </span>
-                  <span>Passing: {q.passingScore || 60}%</span>
-                </div>
-
-                {/* Card Actions */}
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <button
-                    onClick={() => {
-                      if (setEditingQuizId) setEditingQuizId(q.id);
-                      setActiveTab("quiz-builder");
-                    }}
-                    className="flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-gray-700 bg-gray-50 hover:bg-gray-100 rounded-xl transition"
-                  >
-                    <Edit2 className="w-3.5 h-3.5" /> Edit Quiz
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      if (setViewingQuizId) setViewingQuizId(q.id);
-                      setActiveTab("quiz-submissions");
-                    }}
-                    className="flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-xl transition"
-                  >
-                    <Users className="w-3.5 h-3.5" /> Submissions
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+          <Tabs
+            label="Status"
+            className="px-5"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            tabs={[
+              { id: "all", label: "All", count: quizzes.length },
+              { id: "published", label: "Published", count: countOf("published") },
+              { id: "draft", label: "Drafts", count: countOf("draft") },
+              { id: "archived", label: "Archived", count: countOf("archived") },
+            ]}
+          />
+          {loadingQuizzes ? (
+            <Spinner label="Loading the quizzes" />
+          ) : filteredQuizzes.length === 0 ? (
+            <EmptyState icon={ClipboardCheck} title={quizzes.length ? "No quiz matches" : "No quizzes in this course yet"} description={quizzes.length ? "Try another word or status." : "Draft one with AI, or start with an empty quiz."} />
+          ) : (
+            <DataTable label="Quizzes" columns={[{ title: "Quiz" }, { title: "Status", hide: "sm" }, { title: "Questions", right: true, hide: "md" }, { title: "Pass at", right: true, hide: "md" }, { title: "" }]}>
+              {filteredQuizzes.map((q) => {
+                const [label, tone] = STATUS[q.status] || STATUS.draft;
+                return (
+                  <tr key={q.id} className="hover:bg-slate-50 transition-colors">
+                    <Td>
+                      <button onClick={() => openQuiz(q, "quiz-builder")} className="group text-left">
+                        <span className="block font-semibold text-slate-900 group-hover:text-brand-600">{q.title}</span>
+                        {q.description && <span className="block mt-0.5 text-[0.8125rem] text-slate-500 line-clamp-1">{q.description}</span>}
+                      </button>
+                    </Td>
+                    <Td hide="sm"><Badge tone={tone}>{label}</Badge></Td>
+                    <Td right hide="md">{q.totalQuestions || q.questions?.length || 0}</Td>
+                    <Td right hide="md">{q.passingScore || 60}%</Td>
+                    <Td right>
+                      <span className="inline-flex items-center gap-1">
+                        {q.status !== "draft" && <Button size="sm" onClick={() => openQuiz(q, "quiz-submissions")}>Results</Button>}
+                        <RowMenu
+                          label={`Actions for ${q.title}`}
+                          items={[
+                            { label: "Edit", icon: Pencil, onSelect: () => openQuiz(q, "quiz-builder") },
+                            ...(q.status === "draft" ? [{ label: "Publish", icon: Globe, onSelect: () => handlePublishQuiz(q.id) }] : []),
+                            ...(q.status === "published" ? [{ label: "Archive", icon: Archive, onSelect: () => handleArchiveQuiz(q.id) }] : []),
+                            { label: "Delete", icon: Trash2, danger: true, onSelect: () => handleDeleteQuiz(q.id) },
+                          ]}
+                        />
+                      </span>
+                    </Td>
+                  </tr>
+                );
+              })}
+            </DataTable>
+          )}
         </div>
       )}
 
@@ -443,53 +247,17 @@ export default function QuizManager({ setActiveTab, setEditingQuizId, setViewing
         courses={courses}
       />
 
-      {/* Create Blank Quiz Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 max-w-md w-full p-6 space-y-4">
-            <h3 className="text-base font-bold text-gray-900">Create Blank Quiz</h3>
-            <form onSubmit={handleCreateBlankQuiz} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Quiz Title *</label>
-                <input
-                  type="text"
-                  value={newQuizTitle}
-                  onChange={(e) => setNewQuizTitle(e.target.value)}
-                  placeholder="e.g. Midterm Practice Exam"
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-gray-700 mb-1">Description</label>
-                <textarea
-                  rows={2}
-                  value={newQuizDesc}
-                  onChange={(e) => setNewQuizDesc(e.target.value)}
-                  placeholder="Instructions for students..."
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-gray-200 focus:ring-2 focus:ring-emerald-500"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsCreateModalOpen(false)}
-                  className="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={creatingBlank}
-                  className="px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm disabled:opacity-50"
-                >
-                  {creatingBlank ? "Creating..." : "Create & Edit"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Modal title="Empty quiz" onClose={() => setIsCreateModalOpen(false)}>
+          <form onSubmit={handleCreateBlankQuiz} className="space-y-4">
+            <Field id="new-quiz-title" label="Title" required autoFocus value={newQuizTitle} onChange={(e) => setNewQuizTitle(e.target.value)} />
+            <Field id="new-quiz-text" label="Instructions" optional><textarea id="new-quiz-text" rows={3} value={newQuizDesc} onChange={(e) => setNewQuizDesc(e.target.value)} className="input" /></Field>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button onClick={() => setIsCreateModalOpen(false)}>Cancel</Button>
+              <Button type="submit" variant="primary" loading={creatingBlank}>Create and edit</Button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       <ConfirmationModal

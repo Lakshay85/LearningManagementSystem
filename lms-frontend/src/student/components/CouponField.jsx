@@ -18,11 +18,11 @@ const CouponField = ({ courseId, quote, onQuote }) => {
       <p className="text-sm text-emerald-800 flex items-center gap-2">
         <Tag className="w-4 h-4" aria-hidden="true" />
         <span><span className="font-semibold">{quote.couponCode}</span> takes off {formatMoney(quote.discountPaise)}</span>
-        <button onClick={() => onQuote(null)} aria-label="Remove the code" className="p-1 rounded text-gray-500 hover:bg-gray-200"><X className="w-4 h-4" /></button>
+        <button onClick={() => onQuote(null)} aria-label="Remove the code" className="p-1 rounded text-slate-500 hover:bg-slate-200"><X className="w-4 h-4" /></button>
       </p>
     );
   }
-  if (!isOpen) return <button onClick={() => setIsOpen(true)} className="text-sm font-semibold text-indigo-700 hover:underline">I have a discount code</button>;
+  if (!isOpen) return <button onClick={() => setIsOpen(true)} className="link text-sm">I have a discount code</button>;
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -40,8 +40,8 @@ const CouponField = ({ courseId, quote, onQuote }) => {
   return (
     <form onSubmit={handleSubmit}>
       <div className="flex gap-2">
-        <input autoFocus required aria-label="Discount code" placeholder="Discount code" maxLength={60} value={code} onChange={(event) => setCode(event.target.value)} className="w-44 px-3 py-2 text-sm uppercase placeholder:normal-case rounded-xl border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button type="submit" disabled={checking} className="px-4 py-2 rounded-xl text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-60">Apply</button>
+        <input autoFocus required aria-label="Discount code" placeholder="Discount code" maxLength={60} value={code} onChange={(event) => setCode(event.target.value)} className="input flex-1 min-w-0 uppercase placeholder:normal-case" />
+        <button type="submit" disabled={checking} className="btn btn-secondary h-10">Apply</button>
       </div>
       {error && <p role="alert" className="text-sm text-red-700 mt-2">{error}</p>}
     </form>

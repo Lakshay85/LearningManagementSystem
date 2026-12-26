@@ -1,21 +1,17 @@
-import { useState, useEffect } from "react";
-import { useAuth } from "../../hooks/useAuth";
-import FacultySidebar from "./FacultySidebar";
-import FacultyTopbar from "./FacultyTopbar";
+import { useState } from "react";
+import {
+  BarChart3, BookOpen, CalendarDays, ClipboardCheck, FolderOpen, Home, MessageCircleQuestion, NotebookPen, Settings as SettingsIcon, Sparkles, Users,
+  Wallet,
+} from "lucide-react";
+import AppShell from "../../components/layout/AppShell";
 import VideoUpload from "./VideoUpload";
 import DashboardOverview from "./DashboardOverview";
-import MyVideos from "./MyVideos";
 import MyCourses from "./MyCourses";
 import CourseCreate from "./CourseCreate";
-import AllContent from "./AllContent";
-import DraftsSection from "./DraftsSection";
-import PublishedSection from "./PublishedSection";
+import Library from "./Library";
 import MyStudents from "./students/MyStudents";
 import Analytics from "./analytics/Analytics";
 import Settings from "./settings/Settings";
-import NotificationSection from "../../components/NotificationSection";
-import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
-import { applyThemeFonts } from "./settings/themeUtils";
 import AssignmentManager from "./assignments/AssignmentManager";
 import QuestionInbox from "./QuestionInbox";
 import AiLessons from "./ai/AiLessons";
@@ -25,45 +21,49 @@ import QuizManager from "./quiz/QuizManager";
 import QuizBuilder from "./quiz/QuizBuilder";
 import QuizSubmissions from "./quiz/QuizSubmissions";
 
+const NAV = [
+  {
+    items: [
+      { id: "dashboard", label: "Home", icon: Home },
+      { id: "calendar", label: "Calendar", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Teach",
+    items: [
+      { id: "courses", label: "Courses", icon: BookOpen },
+      { id: "quizzes", label: "Quizzes", icon: ClipboardCheck },
+      { id: "assignments", label: "Assignments", icon: NotebookPen },
+      { id: "questions", label: "Questions", icon: MessageCircleQuestion },
+      { id: "ai-study", label: "AI study tools", icon: Sparkles },
+      { id: "videos", label: "Library", icon: FolderOpen },
+    ],
+  },
+  {
+    label: "Results",
+    items: [
+      { id: "students", label: "Students", icon: Users },
+      { id: "analytics", label: "Analytics", icon: BarChart3 },
+      { id: "earnings", label: "Earnings", icon: Wallet },
+    ],
+  },
+  { label: "Account", items: [{ id: "settings", label: "Settings", icon: SettingsIcon }] },
+];
+// Pages without an entry of their own belong to one that has it
+const NAV_OF = { upload: "videos", "course-create": "courses", "quiz-builder": "quizzes", "quiz-submissions": "quizzes" };
+
 function FacultyDashboard() {
-  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
   const [editingCourse, setEditingCourse] = useState(null);
   const [editingQuizId, setEditingQuizId] = useState(null);
   const [viewingQuizId, setViewingQuizId] = useState(null);
-  const [showNotifications, setShowNotifications] = useState(false);
-  const [theme, setTheme] = useState(localStorage.getItem("faculty-theme") || "default");
-
-  useEffect(() => {
-    applyThemeFonts(theme);
-
-    const handleThemeChange = () => {
-      const newTheme = localStorage.getItem("faculty-theme") || "default";
-      setTheme(newTheme);
-      applyThemeFonts(newTheme);
-    };
-
-    window.addEventListener("faculty-theme-change", handleThemeChange);
-    return () => {
-      window.removeEventListener("faculty-theme-change", handleThemeChange);
-    };
-  }, [theme]);
-
-  // Handle tab change with logout support
-  const handleTabChange = (tab) => {
-    if (tab === "logout") {
-      logout();
-      return;
-    }
-    setActiveTab(tab);
-  };
 
   const renderContent = () => {
     switch (activeTab) {
       case "upload":
-        return <VideoUpload />;
+        return <VideoUpload onDone={() => setActiveTab("videos")} />;
       case "videos":
-        return <MyVideos setActiveTab={setActiveTab} />;
+        return <Library setActiveTab={setActiveTab} />;
       case "quizzes":
         return (
           <QuizManager
@@ -112,12 +112,6 @@ function FacultyDashboard() {
             setEditingCourse={setEditingCourse}
           />
         );
-      case "all-content":
-        return <AllContent setActiveTab={setActiveTab} />;
-      case "drafts":
-        return <DraftsSection />;
-      case "published":
-        return <PublishedSection />;
       case "students":
         return <MyStudents />;
       case "analytics":
@@ -131,24 +125,9 @@ function FacultyDashboard() {
   };
 
   return (
-    <div className={`flex h-screen theme-active theme-${theme}`}>
-      <FacultySidebar activeTab={activeTab} setActiveTab={handleTabChange} />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <VerifyEmailBanner />
-        <FacultyTopbar
-          user={user}
-          onToggleNotifications={() => setShowNotifications(true)}
-        />
-        <div className="flex-1 overflow-y-auto p-8 bg-gray-50">
-          {renderContent()}
-        </div>
-      </div>
-
-      <NotificationSection
-        isOpen={showNotifications}
-        onClose={() => setShowNotifications(false)}
-      />
-    </div>
+    <AppShell area="Teacher" groups={NAV} active={NAV_OF[activeTab] || activeTab} onNavigate={setActiveTab}>
+      {renderContent()}
+    </AppShell>
   );
 }
 

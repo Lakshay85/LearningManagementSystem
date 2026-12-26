@@ -13,7 +13,6 @@ from sqlalchemy import and_, delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.certificates.service import CODE_ALPHABET
 from app.clock import to_iso, utcnow
 from app.courses.access import ENROLLED_STATUSES, parse_id
 from app.live import service as live
@@ -25,6 +24,7 @@ from app.progress.service import student_dashboard
 from app.quiz.rules import DEFAULT_PASS_MARK
 
 INVITE_DAYS = 7
+CODE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # without 0/O and 1/I, which get misread
 RECENT_RESULTS = 10
 
 

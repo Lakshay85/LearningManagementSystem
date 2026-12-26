@@ -15,7 +15,7 @@ from app.config import settings
 from app.models.models import User, Parent, Student, Teacher, NotificationPreference
 from app.models.enums import UserRole, UserStatus
 from app.email import templates
-from app.email.mailer import mailer
+from app.email.mailer import is_configured, mailer
 from app.admin.settings_store import default_llm_limits, get_setting, require_setting
 from app.auth.schemas import SignupSchema, FacultySignupSchema, LoginSchema, UpdatePasswordSchema, UpdateProfileSchema
 
@@ -410,6 +410,8 @@ class AuthService:
             "role": user.role,
             "profilePictureUrl": user.profilePicture,
             "isEmailVerified": bool(user.isEmailVerified),
+            # Without a mail account no link can arrive, so there is no point in asking for it
+            "shouldConfirmEmail": is_configured() and not user.isEmailVerified,
         }
 
     async def update_password(self, db: AsyncSession, user_id: str, dto: UpdatePasswordSchema) -> Dict[str, str]:

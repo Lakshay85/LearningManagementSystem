@@ -1,6 +1,6 @@
 """Where an answer of the AI tutor comes from, so that a student can open the lesson at the right moment."""
 import re
-from typing import Any, Dict, Iterable, List, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 from uuid import UUID
 
 from sqlalchemy import or_, select
@@ -37,26 +37,27 @@ def describe(metadata: Dict[str, Any], lesson: CourseContent) -> Dict[str, Any]:
             "type": lesson.contentType, "startSeconds": metadata.get("startSeconds")}
 
 
-def _within_limit(chunks: List[Any]) -> List[Any]:
+def _within_limit(chunks: List[Any], limit: int) -> List[Any]:
     """The best matches first, then their neighbours, in the order of the lesson."""
     ranked = sorted(chunks, key=lambda c: (c.matchType == "context", -c.boostedScore))
     kept, size = set(), 0
     for chunk in ranked:
-        if kept and size + len(chunk.content) > MAX_CONTEXT_CHARS:
+        if kept and size + len(chunk.content) > limit:
             break
         kept.add(chunk.id)
         size += len(chunk.content)
     return [c for c in chunks if c.id in kept]
 
 
-async def number(chunks: List[Any]) -> Tuple[str, List[Dict[str, Any]]]:
+async def number(chunks: List[Any], reserved: int = 0) -> Tuple[str, List[Dict[str, Any]]]:
     """The text the AI answers from, with a number for every source, and what each number stands for.
-    A video has one number per passage, because the time matters; a document has one number."""
+    A video has one number per passage, because the time matters; a document has one number.
+    `reserved` is the length of what else goes into the prompt."""
     lessons = await lessons_of(c.metadata for c in chunks)
     sources: List[Dict[str, Any]] = []
     numbers: Dict[Any, int] = {}
     parts = []
-    for chunk in _within_limit(chunks):
+    for chunk in _within_limit(chunks, MAX_CONTEXT_CHARS - reserved):
         lesson = lesson_of(chunk.metadata, lessons)
         if chunk.metadata.get("lmsContentId") and not lesson:
             continue  # the lesson was deleted a moment ago
@@ -78,7 +79,13 @@ def cited(answer: str, sources: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [s for s in sources if s["n"] in found]
 
 
-def build_prompt(question: str, context: str) -> str:
+def build_prompt(message: str, context: str, conversation: str = "", question: Optional[str] = None) -> str:
+    """`question` is the message written out in full, when it refers to the conversation."""
+    earlier = f"\nCONVERSATION SO FAR:\n{conversation}\n" if conversation else ""
+    follow_up = """
+- The question may refer to the conversation so far. Answer what is asked now, and do not repeat what was already said
+  unless the student wants it explained again. The conversation is no source and has no number.""" if conversation else ""
+    in_full = f"\n(In full: {question})" if question and question != message else ""
     return f"""You are an intelligent teaching assistant for a Learning Management System.
 Help students understand concepts using the provided course materials.
 
@@ -91,11 +98,11 @@ INSTRUCTIONS:
 - Write plain text, because the chat shows it as it is: no Markdown, no asterisks, no LaTeX. Start list items with "- "
   and write formulas like F = μ × N.
 - After every statement that comes from the context, name its source with the number in square brackets, like [2].
-  Use only numbers from the context, and never write a list of sources at the end.
+  Use only numbers from the context, and never write a list of sources at the end.{follow_up}
 
 CONTEXT FROM COURSE MATERIALS:
 {context}
-
-STUDENT'S QUESTION: {question}
+{earlier}
+STUDENT'S QUESTION: {message}{in_full}
 
 YOUR ANSWER:"""

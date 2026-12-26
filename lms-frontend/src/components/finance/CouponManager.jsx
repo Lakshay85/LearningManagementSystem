@@ -7,7 +7,7 @@ import { formatMoney, toPaise } from "../../utils/formatMoney";
 import { formatDateTime, fromDateTimeInput } from "../../utils/formatTime";
 import { Cell, Panel, Table } from "./Panels";
 
-const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500";
+const input = "w-full px-3.5 py-2 text-sm rounded-xl border border-slate-300 bg-surface focus:outline-none focus:ring-2 focus:ring-brand-500";
 const label = "block text-sm font-semibold text-slate-800 mb-1";
 const link = "text-sm font-semibold hover:underline";
 
@@ -52,7 +52,7 @@ const CouponForm = ({ courses, allowAll, onSaved, onClose }) => {
             {courses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="coupon-kind" className={label}>Discount</label>
             <select id="coupon-kind" value={form.kind} onChange={set("kind")} className={input}>
@@ -69,7 +69,7 @@ const CouponForm = ({ courses, allowAll, onSaved, onClose }) => {
           <label htmlFor="coupon-code" className={label}>Code (optional)</label>
           <input id="coupon-code" maxLength={30} placeholder="Leave empty for a random code" value={form.code} onChange={set("code")} className={`${input} uppercase placeholder:normal-case`} />
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="coupon-uses" className={label}>How often in total (optional)</label>
             <input id="coupon-uses" type="number" min={1} placeholder="No limit" value={form.maxUses} onChange={set("maxUses")} className={input} />
@@ -82,8 +82,8 @@ const CouponForm = ({ courses, allowAll, onSaved, onClose }) => {
         <p className="text-xs text-slate-500">Every student can use a code once. With 100% off they get the course without paying.</p>
         {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
         <div className="flex justify-end gap-3">
-          <button type="button" onClick={onClose} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200">Close</button>
-          <button type="submit" disabled={saving} className="px-5 py-2.5 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60">{saving ? "Saving..." : "Create coupon"}</button>
+          <button type="button" onClick={onClose} className="btn btn-secondary">Close</button>
+          <button type="submit" disabled={saving} className="btn btn-primary">{saving ? "Saving..." : "Create coupon"}</button>
         </div>
       </form>
     </Modal>
@@ -124,13 +124,13 @@ const CouponManager = ({ courses, allowAll = false }) => {
     <Panel
       title="Coupons"
       action={
-        <button onClick={() => setShowForm(true)} disabled={!canCreate} title={canCreate ? undefined : "Coupons need a course with a price"} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50">
+        <button onClick={() => setShowForm(true)} disabled={!canCreate} title={canCreate ? undefined : "Coupons need a course with a price"} className="btn btn-primary inline-flex">
           <Plus className="w-4 h-4" /> New coupon
         </button>
       }
     >
       {error && <p role="alert" className="text-sm text-red-700 mb-3">{error}</p>}
-      {!coupons && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-10" />}
+      {!coupons && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-brand-600 animate-spin mx-auto my-10" />}
       {coupons?.length === 0 && <p className="text-sm text-slate-500">{canCreate ? "No coupons yet." : "Coupons are for courses with a price. You have none yet."}</p>}
       {coupons?.length > 0 && (
         <Table columns={[{ title: "Code" }, { title: "Discount" }, { title: "Course" }, { title: "Used", right: true }, { title: "Sales", right: true }, { title: "" }]}>
@@ -149,7 +149,7 @@ const CouponManager = ({ courses, allowAll = false }) => {
                 <Cell right>{coupon.uses}{coupon.maxUses ? ` of ${coupon.maxUses}` : ""}</Cell>
                 <Cell right>{formatMoney(coupon.revenuePaise)}</Cell>
                 <Cell right>
-                  <button onClick={() => run(() => financeApi.changeCoupon(coupon.id, { isActive: !coupon.isActive }))} className={`${link} text-indigo-700 mr-4`}>{coupon.isActive ? "Switch off" : "Switch on"}</button>
+                  <button onClick={() => run(() => financeApi.changeCoupon(coupon.id, { isActive: !coupon.isActive }))} className={`${link} text-brand-700 mr-4`}>{coupon.isActive ? "Switch off" : "Switch on"}</button>
                   <button onClick={() => setDeleting(coupon)} className={`${link} text-red-700`}>Delete</button>
                 </Cell>
               </tr>

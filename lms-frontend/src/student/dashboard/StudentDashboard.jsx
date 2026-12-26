@@ -1,19 +1,29 @@
 import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "../../hooks/useAuth";
-import Sidebar from "./Sidebar";
-import Topbar from "./Topbar";
+import { BookOpen, CalendarDays, ClipboardCheck, Home, LibraryBig, Settings } from "lucide-react";
+import { PageHeader } from "../../components/ui";
+import AppShell from "../../components/layout/AppShell";
+import StudentNav from "./StudentNav";
 import MainSection from "./MainSection";
 import AvailableCourses from "./AvailableCourses";
 import CourseViewer from "./CourseViewer";
 import Calendar from "../../components/calendar/Calendar";
 import StudentSetting from "./StudentSetting";
 import StudentQuizHub from "./StudentQuizHub";
-import NotificationSection from "../../components/NotificationSection";
-import VerifyEmailBanner from "../../components/common/VerifyEmailBanner";
 import studentApi from "../../utils/studentApi";
 
+const NAV = [
+  {
+    items: [
+      { id: "dashboard", label: "Home", icon: Home },
+      { id: "courses", label: "Course catalogue", icon: LibraryBig },
+      { id: "quiz", label: "Quizzes", icon: ClipboardCheck },
+      { id: "calendar", label: "Calendar", icon: CalendarDays },
+      { id: "settings", label: "Settings", icon: Settings },
+    ],
+  },
+];
+
 function StudentDashboard() {
-  const { user, logout } = useAuth();
   const [activeView, setActiveView] = useState("dashboard");
   const [enrolledCourses, setEnrolledCourses] = useState([]);
   const [selectedEnrolledCourse, setSelectedEnrolledCourse] = useState(null);
@@ -21,7 +31,6 @@ function StudentDashboard() {
   const [startAssignmentId, setStartAssignmentId] = useState(null);
   const [startView, setStartView] = useState(null);
   const [loadingEnrolled, setLoadingEnrolled] = useState(true);
-  const [showNotifications, setShowNotifications] = useState(false);
 
   // Fetch enrolled courses
   const fetchEnrolledCourses = useCallback(async () => {
@@ -37,11 +46,6 @@ function StudentDashboard() {
   }, []);
 
   useEffect(() => {
-    fetchEnrolledCourses();
-  }, [fetchEnrolledCourses]);
-
-  // Handle enrollment success - refresh enrolled courses
-  const handleEnrollSuccess = useCallback(() => {
     fetchEnrolledCourses();
   }, [fetchEnrolledCourses]);
 
@@ -73,24 +77,10 @@ function StudentDashboard() {
     );
   }, []);
 
-  // Handle view change from sidebar
-  const handleViewChange = useCallback(
-    (view, data) => {
-      // Handle logout
-      if (view === "logout") {
-        logout();
-        return;
-      }
-
-      if (view === "enrolled-course" && data) {
-        handleViewEnrolledCourse(data);
-      } else {
-        setActiveView(view);
-        setSelectedEnrolledCourse(null);
-      }
-    },
-    [handleViewEnrolledCourse, logout]
-  );
+  const handleViewChange = useCallback((view) => {
+    setActiveView(view);
+    setSelectedEnrolledCourse(null);
+  }, []);
 
   // Handle back from course viewer
   const handleBackFromCourseViewer = useCallback(() => {
@@ -98,14 +88,23 @@ function StudentDashboard() {
     setActiveView("courses");
   }, []);
 
+  const catalogue = (
+    <AvailableCourses enrolledIds={new Set(enrolledCourses.map((item) => item.courseId))} onEnrollSuccess={fetchEnrolledCourses} onOpenCourse={openCourse} />
+  );
+
   const renderContent = () => {
     switch (activeView) {
       case "courses":
-        return <AvailableCourses onEnrollSuccess={handleEnrollSuccess} />;
+        return catalogue;
       case "settings":
         return <StudentSetting />;
       case "calendar":
-        return <Calendar />;
+        return (
+          <>
+            <PageHeader title="Calendar" description="Your live classes, and when assignments are due." />
+            <Calendar />
+          </>
+        );
       case "quiz":
         return <StudentQuizHub onQuizSubmitted={fetchEnrolledCourses} />;
       case "course-viewer":
@@ -119,13 +118,13 @@ function StudentDashboard() {
             onProgressChange={handleProgressChange}
           />
         ) : (
-          <AvailableCourses onEnrollSuccess={handleEnrollSuccess} />
+          catalogue
         );
       case "dashboard":
       default:
         return (
           <MainSection
-            onToggleNotifications={() => setShowNotifications(true)}
+            enrolledCourses={enrolledCourses}
             onContinue={openCourse}
             onOpenCourse={openCourse}
             onOpenAssignment={(courseId, assignmentId) => openCourse(courseId, null, assignmentId)}
@@ -137,35 +136,25 @@ function StudentDashboard() {
   };
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-[#f8fafc] text-[#1e293b] transition-colors duration-200 font-sans">
-      <Sidebar
-        activeView={activeView}
-        onViewChange={handleViewChange}
-        enrolledCourses={enrolledCourses}
-        loadingEnrolled={loadingEnrolled}
-        selectedCourseId={
-          selectedEnrolledCourse?.courseId || selectedEnrolledCourse?.id
-        }
-        user={user}
-      />
-      <div className="flex-1 flex flex-col h-full overflow-hidden">
-        <VerifyEmailBanner />
-        {activeView !== "dashboard" && (
-          <Topbar onViewChange={handleViewChange} user={user} />
-        )}
-        <main
-          className={`flex-1 overflow-y-auto no-scrollbar ${activeView === "course-viewer" ? "" : "p-6 md:p-10"
-            }`}
-        >
-          {renderContent()}
-        </main>
-      </div>
-
-      <NotificationSection
-        isOpen={showNotifications}
-        onClose={() => setShowNotifications(false)}
-      />
-    </div>
+    <AppShell
+      area="Student"
+      groups={NAV}
+      active={activeView}
+      onNavigate={handleViewChange}
+      flush={activeView === "course-viewer"}
+      search={enrolledCourses.map((item) => ({ key: item.id, label: item.course?.title || "Untitled course", group: "My course", icon: BookOpen, run: () => handleViewEnrolledCourse(item) }))}
+      sidebar={
+        <StudentNav
+          courses={enrolledCourses}
+          loading={loadingEnrolled}
+          selectedId={selectedEnrolledCourse?.courseId}
+          onOpen={handleViewEnrolledCourse}
+          onBrowse={() => handleViewChange("courses")}
+        />
+      }
+    >
+      {renderContent()}
+    </AppShell>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
+import { IconButton } from "../ui";
 
 /** A dialog that closes with Escape or the button, and keeps keyboard focus inside */
 const Modal = ({ title, onClose, wide = false, children }) => {
@@ -19,14 +20,12 @@ const Modal = ({ title, onClose, wide = false, children }) => {
         onClose();
       }}
       aria-label={title}
-      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-4xl" : "max-w-2xl"} max-h-[90vh] rounded-2xl bg-white p-0 shadow-xl backdrop:bg-black/50`}
+      className={`m-auto w-[calc(100%-2rem)] ${wide ? "max-w-4xl" : "max-w-2xl"} max-h-[90dvh] p-0 rounded-2xl border border-line bg-surface text-slate-900 shadow-2xl backdrop:bg-slate-950/45`}
     >
-      <div className="flex flex-col max-h-[90vh]">
-        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-gray-200">
-          <h2 className="text-lg font-bold text-gray-900 truncate">{title}</h2>
-          <button onClick={onClose} aria-label="Close" className="p-2 rounded-xl text-gray-500 hover:bg-gray-100">
-            <X className="w-5 h-5" />
-          </button>
+      <div className="flex flex-col max-h-[90dvh]">
+        <div className="flex items-center justify-between gap-4 pl-6 pr-4 h-15 shrink-0 border-b border-line">
+          <h2 className="text-base font-semibold truncate">{title}</h2>
+          <IconButton label="Close" icon={X} onClick={onClose} />
         </div>
         <div className="overflow-y-auto p-6">{children}</div>
       </div>

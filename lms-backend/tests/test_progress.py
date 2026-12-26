@@ -150,7 +150,7 @@ async def test_student_dashboard_shows_real_numbers(world, learn):
     assert [a["seconds"] for a in d["activity"]] == [0, 0, 60, 0, 300, 600, 0]
     assert d["activity"][-1]["date"] == today.isoformat()
     assert d["courses"] == [{"courseId": world.ids["course"], "title": "Physics", "instructor": "teacher L",
-                             "progress": 50.0, "status": "active", "certificateCode": None}]
+                             "progress": 50.0, "status": "active"}]
 
     empty = (await world.call("outsider", "GET", "/students/dashboard")).json()
     assert empty["courses"] == [] and empty["continueLearning"] is None and empty["streakDays"] == 0

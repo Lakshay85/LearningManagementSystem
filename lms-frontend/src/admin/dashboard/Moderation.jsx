@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, MessageSquareWarning, Star, Trash2 } from "lucide-react";
+import { Search, Star, Trash2 } from "lucide-react";
 import ConfirmationModal from "../../components/common/ConfirmationModal";
+import { Avatar, Badge, EmptyState, IconButton, Notice, PageHeader, Spinner, Tabs } from "../../components/ui";
+import { Pager } from "../../components/ui/DataTable";
 import adminApi from "../../utils/adminApi";
 import { formatDateTime } from "../../utils/formatTime";
 
@@ -21,6 +23,15 @@ const Moderation = () => {
   const data = lists[view];
   const [removing, setRemoving] = useState(null);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (typed.trim() === search) return;
+      setPage(1);
+      setSearch(typed.trim());
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [typed, search]);
 
   const load = useCallback(
     () =>
@@ -53,82 +64,47 @@ const Moderation = () => {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-          <MessageSquareWarning className="w-5 h-5 text-indigo-600" /> Comments & Reviews
-        </h2>
-        <p className="text-sm text-slate-500 mt-1">Removals are recorded in the audit log.</p>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="inline-flex p-1 rounded-xl bg-slate-200/70">
-          {KINDS.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                setPage(1);
-                setKind(item.id);
-              }}
-              aria-pressed={kind === item.id}
-              className={`px-4 py-1.5 rounded-lg text-sm font-semibold ${kind === item.id ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600"}`}
-            >
-              {item.label}
-            </button>
-          ))}
+    <>
+      <PageHeader title="Comments and reviews" description="What students and teachers wrote, newest first. Removals are recorded in the audit log." />
+      <Tabs
+        label="Kind"
+        className="mb-5"
+        tabs={KINDS}
+        value={kind}
+        onChange={(id) => {
+          setPage(1);
+          setKind(id);
+        }}
+      />
+      <div className="card overflow-hidden">
+        <div className="p-3.5 border-b border-line">
+          <div className="relative max-w-sm">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
+            <input type="search" aria-label="Search text, email or course" placeholder="Search text, email or course" value={typed} onChange={(event) => setTyped(event.target.value)} className="input pl-9" />
+          </div>
         </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setPage(1);
-            setSearch(typed.trim());
-          }}
-        >
-          <input
-            type="search"
-            aria-label="Search text, email or course"
-            placeholder="Search text, email or course"
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            className="w-72 px-4 py-2 text-sm rounded-xl border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
-        </form>
+        {error && <div className="p-5"><Notice>{error}</Notice></div>}
+        {!data && !error && <Spinner />}
+        {data?.items.length === 0 && <EmptyState title="Nothing found" description={search ? "Try another word." : "Nobody has written anything yet."} />}
+        {data?.items.length > 0 && (
+          <>
+            <ul className="divide-y divide-line">
+              {data.items.map((item) => (
+                <li key={item.id} className="flex items-start gap-3.5 px-5 py-4">
+                  <Avatar user={{ name: item.authorName }} size={34} />
+                  <div className="flex-1 min-w-0 text-sm">
+                    <p className="flex flex-wrap items-center gap-x-2 gap-y-1"><span className="font-semibold text-slate-900">{item.authorName}</span>{item.isReply && <Badge>Reply</Badge>}{item.rating && <span className="inline-flex items-center gap-1 font-medium"><Star className="w-4 h-4 text-amber-500 fill-current" aria-hidden="true" /> {item.rating} of 5</span>}</p>
+                    <p className="text-[0.8125rem] text-slate-500">{item.authorEmail}, {item.courseTitle}, {formatDateTime(item.createdAt)}</p>
+                    <p className="mt-2 text-slate-800 whitespace-pre-wrap break-words">{item.text || "Stars only, without a comment"}</p>
+                  </div>
+                  <IconButton label={`Remove what ${item.authorName} wrote`} icon={Trash2} onClick={() => setRemoving(item)} />
+                </li>
+              ))}
+            </ul>
+            <Pager page={page} pages={pages} total={data.total} noun={data.total === 1 ? "entry" : "entries"} onPage={setPage} />
+          </>
+        )}
       </div>
-
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-      {!data && !error && <Loader2 aria-label="Loading" className="w-8 h-8 text-indigo-600 animate-spin mx-auto my-12" />}
-      {data?.items.length === 0 && <p className="text-sm text-slate-500 text-center py-16">Nothing found.</p>}
-      {data?.items.length > 0 && (
-        <ul className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
-          {data.items.map((item) => (
-            <li key={item.id} className="p-5 flex items-start gap-4">
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-slate-500">
-                  <span className="font-semibold text-slate-900">{item.authorName}</span> ({item.authorEmail}) in {item.courseTitle},{" "}
-                  {formatDateTime(item.createdAt)}
-                  {item.isReply && ", reply"}
-                </p>
-                {item.rating && (
-                  <p className="flex items-center gap-1 text-sm font-semibold text-slate-800 mt-1">
-                    <Star className="w-4 h-4 text-amber-500 fill-current" aria-hidden="true" /> {item.rating} of 5
-                  </p>
-                )}
-                <p className="text-sm text-slate-800 mt-1 whitespace-pre-wrap break-words">{item.text}</p>
-              </div>
-              <button onClick={() => setRemoving(item)} aria-label={`Remove what ${item.authorName} wrote`} className="p-2 rounded-lg text-red-600 hover:bg-red-50">
-                <Trash2 className="w-4 h-4" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {pages > 1 && (
-        <div className="flex items-center justify-center gap-4 text-sm text-slate-600">
-          <button onClick={() => setPage(page - 1)} disabled={page === 1} className="font-semibold hover:underline disabled:opacity-40">Newer</button>
-          Page {page} of {pages}
-          <button onClick={() => setPage(page + 1)} disabled={page === pages} className="font-semibold hover:underline disabled:opacity-40">Older</button>
-        </div>
-      )}
 
       <ConfirmationModal
         isOpen={Boolean(removing)}
@@ -145,7 +121,7 @@ const Moderation = () => {
         confirmText="Remove"
         isDanger
       />
-    </div>
+    </>
   );
 };
 

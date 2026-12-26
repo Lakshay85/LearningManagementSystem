@@ -56,9 +56,6 @@ class ChatMessageDto:
         }
 
 class ChatMemoryService:
-    def __init__(self):
-        self.context_window_size = 10
-
     async def create_session(
         self,
         user_id: str,
@@ -203,68 +200,28 @@ class ChatMemoryService:
             await session.refresh(new_msg)
             return ChatMessageDto(new_msg)
 
-    async def get_session_messages(self, session_id: str, limit: int = 50) -> List[ChatMessageDto]:
+    async def get_session_messages(self, session_id: str, limit: int = 200) -> List[ChatMessageDto]:
+        """To show a chat again. A very long one starts with its newest messages, not with the oldest."""
+        return await self.get_recent_messages(session_id, limit)
+
+    async def get_recent_messages(self, session_id: str, limit: int) -> List[ChatMessageDto]:
+        """The last messages of a chat, oldest of them first."""
         try:
             session_uuid = UUID(session_id)
         except ValueError:
             return []
 
-        async with AsyncSessionLocal() as session:
-            stmt = (
-                select(ChatMessageModel)
-                .where(ChatMessageModel.session_id == session_uuid)
-                .order_by(ChatMessageModel.created_at.asc())
-                .limit(limit)
-            )
-            res = await session.execute(stmt)
-            models = res.scalars().all()
-            return [ChatMessageDto(m) for m in models]
-
-    async def get_recent_messages(self, session_id: str, limit: Optional[int] = None) -> List[ChatMessageDto]:
-        try:
-            session_uuid = UUID(session_id)
-        except ValueError:
-            return []
-
-        msg_limit = limit or self.context_window_size
         async with AsyncSessionLocal() as session:
             stmt = (
                 select(ChatMessageModel)
                 .where(ChatMessageModel.session_id == session_uuid)
                 .order_by(ChatMessageModel.created_at.desc())
-                .limit(msg_limit)
+                .limit(limit)
             )
             res = await session.execute(stmt)
             models = res.scalars().all()
             # Return in chronological order
             return [ChatMessageDto(m) for m in reversed(models)]
-
-    async def build_conversation_context(self, session_id: str) -> str:
-        session = await self.get_session(session_id)
-        messages = await self.get_recent_messages(session_id)
-
-        if not messages and (not session or not session.summary):
-            return ""
-
-        context = ""
-        if session and session.summary:
-            context += f"CONVERSATION SUMMARY (earlier messages):\n{session.summary}\n\n---\n"
-
-        if messages:
-            formatted = []
-            for m in messages:
-                if m.role == "system":
-                    continue
-                role_label = "Student" if m.role == "user" else "Assistant"
-                formatted.append(f"{role_label}: {m.content}")
-            
-            context += f"\nRECENT MESSAGES:\n{chr(10).join(formatted)}\n\n---\n"
-
-        return context
-
-    async def get_session_summary(self, session_id: str) -> Optional[str]:
-        session = await self.get_session(session_id)
-        return session.summary if session else None
 
     async def update_session_summary(self, session_id: str, summary: str):
         try:

@@ -17,12 +17,12 @@ const FileList = ({ files, onRemove }) => {
     <div>
       <ul className="space-y-2">
         {files.map((file) => (
-          <li key={file.id || `${file.name}-${file.size}`} className="flex items-center gap-3 px-3 py-2 rounded-xl bg-gray-50 text-sm">
-            <Paperclip className="w-4 h-4 text-gray-400 shrink-0" aria-hidden="true" />
-            <span className="flex-1 min-w-0 truncate text-gray-800">{file.name}</span>
-            <span className="text-xs text-gray-500 shrink-0">{formatFileSize(file.size)}</span>
+          <li key={file.id || `${file.name}-${file.size}`} className="flex items-center gap-3 px-3 py-2 rounded-xl bg-slate-50 text-sm">
+            <Paperclip className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+            <span className="flex-1 min-w-0 truncate text-slate-800">{file.name}</span>
+            <span className="text-xs text-slate-500 shrink-0">{formatFileSize(file.size)}</span>
             {file.id && (
-              <button type="button" onClick={() => download(file)} aria-label={`Download ${file.name}`} className="p-1.5 rounded-lg text-indigo-700 hover:bg-indigo-50">
+              <button type="button" onClick={() => download(file)} aria-label={`Download ${file.name}`} className="p-1.5 rounded-lg text-brand-700 hover:bg-brand-50">
                 <Download className="w-4 h-4" />
               </button>
             )}
@@ -43,8 +43,8 @@ const FileList = ({ files, onRemove }) => {
 export const FilePicker = ({ id, label, onPick, disabled }) => (
   <label
     htmlFor={id}
-    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-gray-300 text-gray-700 focus-within:ring-2 focus-within:ring-indigo-500 ${
-      disabled ? "opacity-50" : "cursor-pointer hover:bg-gray-50"
+    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold border border-slate-300 text-slate-700 focus-within:ring-2 focus-within:ring-brand-500 ${
+      disabled ? "opacity-50" : "cursor-pointer hover:bg-slate-50"
     }`}
   >
     <Paperclip className="w-4 h-4" aria-hidden="true" />

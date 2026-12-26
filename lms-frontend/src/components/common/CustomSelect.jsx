@@ -151,33 +151,13 @@ const CustomSelect = ({
     }
   };
 
-  // Detect custom styling passed in className
-  const hasCustomBg = className.includes("bg-");
-  const hasCustomText = className.includes("text-");
-  const hasCustomPadding = className.includes("py-") || className.includes("px-");
-
-  const sizeClasses =
-    size === "sm"
-      ? "px-2.5 py-1 text-xs rounded-lg"
-      : size === "lg"
-      ? "px-4 py-3 text-base rounded-2xl"
-      : "px-3.5 py-2 text-xs rounded-xl";
+  // The look is the same everywhere; a page only decides how wide the field is
+  const width = className.split(/\s+/).filter((name) => /^(\w+:)?(w-|min-w-|max-w-|flex-)/.test(name)).join(" ") || "w-full";
+  const { "aria-label": label, ...rest } = props;
 
   return (
-    <div
-      ref={containerRef}
-      className={`relative inline-block w-full text-left ${isOpen ? "z-50" : ""}`}
-      {...props}
-    >
-      {/* Hidden input for HTML form compatibility */}
-      <input
-        type="hidden"
-        name={name}
-        value={value ?? ""}
-        required={required}
-      />
-
-      {/* Dropdown Trigger Button */}
+    <div ref={containerRef} className={`relative inline-block text-left ${width} ${isOpen ? "z-40" : ""}`} {...rest}>
+      <input type="hidden" name={name} value={value ?? ""} required={required} />
       <button
         type="button"
         id={id}
@@ -186,72 +166,35 @@ const CustomSelect = ({
         onKeyDown={handleKeyDown}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`w-full flex items-center justify-between gap-2 border border-slate-200 transition-all duration-150 outline-none select-none cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-          !hasCustomPadding ? sizeClasses : ""
-        } ${className} ${isOpen ? "ring-2 ring-indigo-500/20 border-indigo-500" : ""}`}
-        style={{
-          ...(!hasCustomBg ? { background: "var(--theme-card-bg, #ffffff)", backgroundColor: "#ffffff" } : {}),
-          ...(!hasCustomText ? { color: "var(--theme-text-primary, #1e293b)" } : {}),
-          fontFamily: "var(--theme-font-body, inherit)",
-        }}
+        aria-label={label ? `${label}: ${typeof displayLabel === "string" ? displayLabel : ""}` : undefined}
+        className={`input flex! items-center justify-between gap-2 text-left ${size === "sm" ? "min-h-8! py-1! text-[0.8125rem]!" : ""} ${isOpen ? "border-brand-500!" : ""}`}
       >
-        <div className="flex items-center gap-2 min-w-0 truncate">
-          {Icon && <Icon className="w-4 h-4 shrink-0 opacity-60" />}
-          <span className="truncate font-medium">{displayLabel}</span>
-        </div>
-        <ChevronDown
-          className={`w-3.5 h-3.5 shrink-0 opacity-60 transition-transform duration-200 ${
-            isOpen ? "rotate-180" : ""
-          }`}
-        />
+        <span className="flex items-center gap-2 min-w-0">
+          {Icon && <Icon className="w-4 h-4 shrink-0 text-slate-500" aria-hidden="true" />}
+          <span className="truncate">{displayLabel}</span>
+        </span>
+        <ChevronDown className={`w-4 h-4 shrink-0 text-slate-500 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
 
-      {/* Floating Options Menu */}
       {isOpen && (
-        <div
-          role="listbox"
-          className={`absolute left-0 z-[100] min-w-full w-max max-w-xs p-1 max-h-60 overflow-y-auto shadow-xl rounded-xl border border-slate-200 bg-white transition-all duration-150 ${
-            openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"
-          } ${menuClassName}`}
-          style={{
-            backgroundColor: "#ffffff",
-            background: "#ffffff",
-            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08)",
-          }}
-        >
-          {options.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-center text-slate-400">
-              No options available
-            </div>
-          ) : (
-            options.map((opt) => {
-              const isSelected = String(opt.value) === String(value);
-              return (
-                <div
-                  key={String(opt.value)}
-                  role="option"
-                  aria-selected={isSelected}
-                  aria-disabled={opt.disabled ? "true" : undefined}
-                  title={typeof opt.label === "string" ? opt.label : undefined}
-                  onClick={() => !opt.disabled && handleSelect(opt.value)}
-                  className={`flex items-center justify-between px-3 py-2 my-0.5 text-xs rounded-lg cursor-pointer transition-colors duration-100 ${
-                    opt.disabled
-                      ? "opacity-40 cursor-not-allowed text-slate-300"
-                      : isSelected
-                      ? "bg-indigo-50 text-indigo-700 font-semibold"
-                      : "text-slate-800 hover:bg-slate-100 font-medium"
-                  }`}
-                >
-                  <span className="truncate">{opt.label}</span>
-                  {isSelected && (
-                    <Check
-                      className="w-3.5 h-3.5 shrink-0 ml-2 text-indigo-600"
-                    />
-                  )}
-                </div>
-              );
-            })
-          )}
+        <div role="listbox" className={`absolute left-0 z-50 min-w-full w-max max-w-xs p-1 max-h-64 overflow-y-auto card shadow-lg animate-enter ${openUpward ? "bottom-full mb-1.5" : "top-full mt-1.5"} ${menuClassName}`}>
+          {options.length === 0 && <p className="px-3 py-2 text-sm text-slate-500">Nothing to choose</p>}
+          {options.map((opt) => {
+            const isSelected = String(opt.value) === String(value);
+            return (
+              <div
+                key={String(opt.value)}
+                role="option"
+                aria-selected={isSelected}
+                aria-disabled={opt.disabled ? "true" : undefined}
+                onClick={() => !opt.disabled && handleSelect(opt.value)}
+                className={`flex items-center justify-between gap-3 min-h-9 px-2.5 py-1.5 rounded-lg text-sm ${opt.disabled ? "text-slate-400 cursor-not-allowed" : `cursor-pointer hover:bg-slate-100 ${isSelected ? "font-medium text-slate-900" : "text-slate-700"}`}`}
+              >
+                <span className="truncate">{opt.label}</span>
+                {isSelected && <Check className="w-4 h-4 shrink-0 text-brand-600" aria-hidden="true" />}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

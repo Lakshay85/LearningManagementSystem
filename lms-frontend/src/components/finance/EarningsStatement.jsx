@@ -1,7 +1,8 @@
 import { formatMoney } from "../../utils/formatMoney";
 import { formatDateTime } from "../../utils/formatTime";
 import MonthChart from "./MonthChart";
-import { Cell, Figure, Panel, Table } from "./Panels";
+import { StatStrip } from "../ui";
+import { Cell, Panel, Table } from "./Panels";
 
 /**
  * One teacher's earnings, as the teacher and an administrator see them
@@ -12,23 +13,23 @@ const EarningsStatement = ({ data, isOwn = false, action, onRemovePayout }) => {
   const share = isOwn ? "Your share" : "Teacher's share";
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
-        <Figure
-          label="Ready to be paid out" value={formatMoney(totals.available)}
-          hint={totals.available < 0 ? "A refund came after a payout. New sales settle it." : undefined}
-        />
-        <Figure label="Not ready yet" value={formatMoney(totals.pending)} hint={`Sales of the last ${data.holdDays} days, in case of refunds`} />
-        <Figure label="Paid out so far" value={formatMoney(totals.paidOut)} />
-        <Figure
-          label={`${share} in total`} value={formatMoney(totals.share)}
-          hint={`${formatMoney(totals.gross)} in sales${totals.refunded ? `, ${formatMoney(totals.refunded)} refunded` : ""}, ${formatMoney(totals.commission)} for the platform`}
-        />
-      </div>
+      <StatStrip
+        items={[
+          { label: "Ready to be paid out", value: formatMoney(totals.available), detail: totals.available < 0 ? "A refund came after a payout. New sales settle it." : undefined },
+          { label: "Not ready yet", value: formatMoney(totals.pending), detail: `Sales of the last ${data.holdDays} days, in case of refunds` },
+          { label: "Paid out so far", value: formatMoney(totals.paidOut) },
+          {
+            label: `${share} in total`,
+            value: formatMoney(totals.share),
+            detail: `${formatMoney(totals.gross)} in sales${totals.refunded ? `, ${formatMoney(totals.refunded)} refunded` : ""}, ${formatMoney(totals.commission)} for the platform`,
+          },
+        ]}
+      />
       <Panel title={`${share} per month`} action={action}>
         <MonthChart months={data.months} field="sharePaise" label={`${share} per month`} />
         <p className="text-xs text-slate-500 mt-4">The platform keeps {data.commissionPercent}% of new sales. Earlier sales keep the percentage of their day.</p>
       </Panel>
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Panel title="Courses">
           {data.courses.length === 0 ? (
             <p className="text-sm text-slate-500">Nothing has been sold yet.</p>
@@ -56,7 +57,7 @@ const EarningsStatement = ({ data, isOwn = false, action, onRemovePayout }) => {
                   </span>
                   <span className="text-right shrink-0">
                     <span className="block font-semibold text-slate-900 tabular-nums">{formatMoney(payout.amountPaise)}</span>
-                    {onRemovePayout && <button onClick={() => onRemovePayout(payout)} className="text-xs font-semibold text-red-700 hover:underline">Remove</button>}
+                    {onRemovePayout && <button onClick={() => onRemovePayout(payout)} className="text-[0.8125rem] font-medium text-red-700 hover:underline">Remove</button>}
                   </span>
                 </li>
               ))}

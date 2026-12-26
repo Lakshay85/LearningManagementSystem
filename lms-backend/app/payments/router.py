@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from uuid import UUID
 
 from app.auth.dependencies import get_current_user, not_a_parent
-from app.certificates import service as certificates
 from app.courses.service import CourseService
 from app.database import get_db
 from app.models.enums import CourseStatus
@@ -56,7 +55,6 @@ async def _revoke_enrollment(db: AsyncSession, course_id: str, student_id: str):
     if not enrollment:
         return
     enrollment.status = EnrollmentStatus.DROPPED.value
-    await certificates.revoke(db, UUID(course_id), UUID(student_id))
     course = await db.get(Course, UUID(course_id))
     if course and (course.enrollmentCount or 0) > 0:
         course.enrollmentCount -= 1

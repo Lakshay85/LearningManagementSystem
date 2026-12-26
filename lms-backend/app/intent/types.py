@@ -31,11 +31,6 @@ DEFAULT_CACHE_CONFIG = {
     "enabled": True,
 }
 
-DEFAULT_CONTEXT_CONFIG = {
-    "maxHistorySize": 10,
-    "sessionTimeoutMs": 3600000, # 1 hour
-}
-
 DEFAULT_RESPONSE_CONFIG = {
     "llmTemperature": 0.7,
     "maxResponseTokens": 512,

@@ -1,34 +1,20 @@
-/** Shared by the money pages of teachers and administrators */
-export const Panel = ({ title, action, children }) => (
-  <section className="bg-white rounded-3xl shadow-sm p-6">
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-      <h2 className="text-base font-bold text-slate-900">{title}</h2>
-      {action}
-    </div>
-    {children}
-  </section>
-);
+import { Card } from "../ui";
 
-export const Figure = ({ label, value, hint }) => (
-  <div className="bg-white rounded-3xl shadow-sm p-5">
-    <p className="text-2xl font-bold text-slate-900">{value}</p>
-    <p className="text-sm font-medium text-slate-700 mt-0.5">{label}</p>
-    {hint && <p className="text-xs text-slate-500 mt-1">{hint}</p>}
-  </div>
-);
+/** Shared by the money pages of teachers and administrators */
+export const Panel = ({ title, action, children }) => <Card title={title} action={action}>{children}</Card>;
 
 /** @param {Array} columns - [{ title, right }] */
 export const Table = ({ columns, children }) => (
-  <div className="overflow-x-auto">
+  <div className="overflow-x-auto -mx-5">
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-xs text-slate-500">
-          {columns.map((column) => <th key={column.title} scope="col" className={`font-semibold pb-2 pr-4 last:pr-0 ${column.right ? "text-right" : "text-left"}`}>{column.title}</th>)}
+        <tr className="border-y border-line bg-sunken">
+          {columns.map((column) => <th key={column.title} scope="col" className={`h-9 px-5 text-[0.8125rem] font-medium text-slate-500 whitespace-nowrap ${column.right ? "text-right" : "text-left"}`}>{column.title}</th>)}
         </tr>
       </thead>
-      <tbody>{children}</tbody>
+      <tbody className="divide-y divide-line">{children}</tbody>
     </table>
   </div>
 );
 
-export const Cell = ({ right, children }) => <td className={`py-2.5 pr-4 last:pr-0 align-top ${right ? "text-right tabular-nums whitespace-nowrap" : ""}`}>{children}</td>;
+export const Cell = ({ right, children }) => <td className={`px-5 py-3 align-top ${right ? "text-right tnum whitespace-nowrap" : ""}`}>{children}</td>;

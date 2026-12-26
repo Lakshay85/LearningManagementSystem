@@ -3,13 +3,13 @@ import { Mail } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import authApi from "../../utils/authApi";
 
-/** Shown on every dashboard until the address is confirmed */
+/** Shown on every dashboard until the address is confirmed, but only when the platform can send email */
 const VerifyEmailBanner = () => {
   const { user } = useAuth();
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  if (!user || user.isEmailVerified !== false) return null;
+  if (!user?.shouldConfirmEmail) return null;
 
   const resend = async () => {
     try {

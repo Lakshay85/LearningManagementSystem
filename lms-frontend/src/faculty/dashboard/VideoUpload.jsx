@@ -1,16 +1,9 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import {
-  Upload,
-  X,
-  File,
-  CheckCircle,
-  AlertCircle,
-  Loader2,
-  Video,
-  Info,
-} from "lucide-react";
+import { ArrowLeft, CircleCheckBig, Upload, X } from "lucide-react";
+import { Button, EmptyState, Field, Notice, PageHeader, Progress } from "../../components/ui";
 import facultyApi from "../../utils/facultyApi";
 import CustomSelect from "../../components/common/CustomSelect";
+import { formatFileSize, formatTimestamp } from "../../utils/formatTime";
 
 // Constants for validation
 const ALLOWED_VIDEO_TYPES = [
@@ -45,27 +38,7 @@ const isValidFileType = (file) => {
   );
 };
 
-// Format file size for display
-const formatFileSize = (bytes) => {
-  if (bytes === 0) return "0 Bytes";
-  const k = 1024;
-  const sizes = ["Bytes", "KB", "MB", "GB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-};
-
-// Format duration for display
-const formatDuration = (seconds) => {
-  const hrs = Math.floor(seconds / 3600);
-  const mins = Math.floor((seconds % 3600) / 60);
-  const secs = Math.floor(seconds % 60);
-  if (hrs > 0) {
-    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  }
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-};
-
-const VideoUpload = () => {
+const VideoUpload = ({ onDone }) => {
   const [dragActive, setDragActive] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
   const [videoPreview, setVideoPreview] = useState(null);
@@ -281,350 +254,111 @@ const VideoUpload = () => {
     setValidationErrors({});
   }, [handleRemoveFile]);
 
+  const uploading = uploadStatus === "uploading";
+
+  if (uploadStatus === "success") {
+    return (
+      <div className="card max-w-2xl mx-auto">
+        <EmptyState icon={CircleCheckBig} title="Your video is uploaded" description="It is being prepared now. A transcript and captions follow by themselves, and you can already add it to a course." className="py-16">
+          <Button onClick={handleReset}>Upload another</Button>
+          <Button variant="primary" onClick={onDone}>Go to the library</Button>
+        </EmptyState>
+      </div>
+    );
+  }
+
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="mb-6">
-        <h2 className="text-2xl font-bold text-gray-900">Upload Video</h2>
-        <p className="text-gray-500 mt-1">
-          Share your educational content with students
-        </p>
-      </div>
+    <div className="max-w-2xl mx-auto">
+      <PageHeader
+        title="Upload a video"
+        description="MP4, WebM, OGG, MOV or AVI, up to 500 MB. 1080p works best."
+        back={<button onClick={onDone} className="inline-flex items-center gap-1.5 mb-3 text-sm text-slate-600 hover:text-slate-900"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> Library</button>}
+      />
+      {errorMessage && <Notice className="mb-5">{errorMessage}</Notice>}
 
-      {/* Upload Status Messages */}
-      {uploadStatus === "success" && (
-        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg flex items-center gap-3">
-          <CheckCircle className="w-5 h-5 text-green-600" />
-          <div>
-            <p className="font-medium text-green-800">
-              Video uploaded successfully!
-            </p>
-            <p className="text-sm text-green-600">
-              Your video is now being processed and will be available shortly.
-            </p>
-          </div>
-          <button
-            onClick={handleReset}
-            className="ml-auto px-4 py-2 text-sm font-medium text-green-700 hover:text-green-800"
-          >
-            Upload Another
-          </button>
-        </div>
+      {!selectedFile && (
+        <label
+          onDragEnter={handleDrag}
+          onDragLeave={handleDrag}
+          onDragOver={handleDrag}
+          onDrop={handleDrop}
+          className={`flex flex-col items-center px-6 py-16 rounded-2xl border-2 border-dashed text-center cursor-pointer transition-colors focus-within:border-brand-500 ${dragActive ? "border-brand-500 bg-brand-50" : "border-slate-300 bg-surface hover:border-slate-400"}`}
+        >
+          <Upload className="w-7 h-7 text-slate-500" aria-hidden="true" />
+          <span className="mt-4 font-semibold">Drop your video here</span>
+          <span className="mt-1 text-sm text-slate-500">or <span className="link">choose a file</span></span>
+          <input ref={fileInputRef} type="file" accept={ALLOWED_VIDEO_TYPES.join(",")} onChange={handleFileInputChange} className="sr-only" />
+        </label>
       )}
 
-      {uploadStatus === "error" && (
-        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-red-600" />
-          <div>
-            <p className="font-medium text-red-800">Upload failed</p>
-            <p className="text-sm text-red-600">{errorMessage}</p>
+      {selectedFile && (
+        <div className="card overflow-hidden">
+          {videoPreview && <video src={videoPreview} controls className="w-full max-h-80 bg-black" />}
+          <div className="flex items-center gap-4 px-5 py-3.5 border-b border-line">
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{selectedFile.sanitizedName}</p>
+              <p className="text-[0.8125rem] text-slate-500">{formatFileSize(selectedFile.size)}{videoDuration ? `, ${formatTimestamp(videoDuration)}` : ""}</p>
+            </div>
+            {uploading ? <Button variant="danger-quiet" size="sm" onClick={handleCancelUpload}>Stop</Button> : <Button variant="ghost" size="sm" icon={X} onClick={handleRemoveFile}>Other file</Button>}
           </div>
-          <button
-            onClick={() => setUploadStatus("idle")}
-            className="ml-auto text-red-600 hover:text-red-800"
+          {uploading && (
+            <div className="px-5 py-4 border-b border-line" role="status">
+              <div className="flex justify-between mb-2 text-sm"><span>{uploadProgress < 100 ? "Uploading" : "Saving the file, this can take a moment"}</span><span className="tnum">{uploadProgress}%</span></div>
+              <Progress value={uploadProgress} label="Upload" />
+            </div>
+          )}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleUpload();
+            }}
+            className="p-5 space-y-4"
           >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-      )}
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        {/* Drag and Drop Area */}
-        {!selectedFile && (
-          <div
-            onDragEnter={handleDrag}
-            onDragLeave={handleDrag}
-            onDragOver={handleDrag}
-            onDrop={handleDrop}
-            className={`relative border-2 border-dashed rounded-xl p-12 text-center transition-colors ${
-              dragActive
-                ? "border-emerald-500 bg-emerald-50"
-                : "border-gray-300 hover:border-gray-400"
-            }`}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept={ALLOWED_VIDEO_TYPES.join(",")}
-              onChange={handleFileInputChange}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-            />
-            <div className="flex flex-col items-center">
-              <div
-                className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 ${
-                  dragActive ? "bg-emerald-100" : "bg-gray-100"
-                }`}
-              >
-                <Upload
-                  className={`w-8 h-8 ${
-                    dragActive ? "text-emerald-600" : "text-gray-400"
-                  }`}
+            <Field id="title" name="title" label="Title" maxLength={MAX_TITLE_LENGTH} disabled={uploading} value={formData.title} onChange={handleInputChange} error={validationErrors.title} />
+            <Field id="description" label="Description" optional error={validationErrors.description}>
+              <textarea id="description" name="description" rows={4} maxLength={MAX_DESCRIPTION_LENGTH} disabled={uploading} value={formData.description} onChange={handleInputChange} className="input" />
+            </Field>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field id="category" label="Kind">
+                <CustomSelect
+                  id="category"
+                  name="category"
+                  value={formData.category}
+                  onChange={handleInputChange}
+                  disabled={uploading}
+                  options={[
+                    { value: "", label: "Choose" },
+                    { value: "lecture", label: "Lecture" },
+                    { value: "tutorial", label: "Tutorial" },
+                    { value: "lab", label: "Lab session" },
+                    { value: "seminar", label: "Seminar" },
+                    { value: "workshop", label: "Workshop" },
+                    { value: "other", label: "Other" },
+                  ]}
                 />
-              </div>
-              <p className="text-lg font-medium text-gray-700 mb-2">
-                Drag and drop your video here
-              </p>
-              <p className="text-sm text-gray-500 mb-4">
-                or click to browse from your computer
-              </p>
-              <div className="flex items-center gap-2 text-xs text-gray-400">
-                <Info className="w-4 h-4" />
-                <span>
-                  Supported formats: MP4, WebM, OGG, MOV, AVI (Max{" "}
-                  {formatFileSize(MAX_FILE_SIZE)})
-                </span>
-              </div>
+              </Field>
+              <Field id="visibility" label="Who can see it" hint="You can change this later.">
+                <CustomSelect
+                  id="visibility"
+                  name="visibility"
+                  value={formData.visibility}
+                  onChange={handleInputChange}
+                  disabled={uploading}
+                  options={[
+                    { value: "private", label: "Only in courses" },
+                    { value: "public", label: "Open to everyone" },
+                    { value: "unlisted", label: "With the link" },
+                  ]}
+                />
+              </Field>
             </div>
-          </div>
-        )}
-
-        {/* Selected File Preview */}
-        {selectedFile && (
-          <div className="space-y-6">
-            {/* Video Preview */}
-            <div className="relative bg-gray-900 rounded-lg overflow-hidden">
-              {videoPreview && (
-                <video
-                  src={videoPreview}
-                  controls
-                  className="w-full max-h-80 object-contain"
-                >
-                  Your browser does not support the video tag.
-                </video>
-              )}
-              {uploadStatus !== "uploading" && (
-                <button
-                  onClick={handleRemoveFile}
-                  className="absolute top-2 right-2 p-2 bg-black/50 hover:bg-black/70 rounded-full text-white transition-colors"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button onClick={handleReset} disabled={uploading}>Cancel</Button>
+              <Button type="submit" variant="primary" icon={Upload} loading={uploading}>Upload</Button>
             </div>
-
-            {/* File Info */}
-            <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg">
-              <div className="w-12 h-12 bg-emerald-100 rounded-lg flex items-center justify-center">
-                <Video className="w-6 h-6 text-emerald-600" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-medium text-gray-900 truncate">
-                  {selectedFile.sanitizedName}
-                </p>
-                <p className="text-sm text-gray-500">
-                  {formatFileSize(selectedFile.size)}
-                  {videoDuration && ` • ${formatDuration(videoDuration)}`}
-                </p>
-              </div>
-              {uploadStatus === "uploading" && (
-                <button
-                  onClick={handleCancelUpload}
-                  className="px-3 py-1.5 text-sm text-red-600 hover:text-red-700 font-medium"
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-
-            {/* Upload Progress */}
-            {uploadStatus === "uploading" && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-600 flex items-center gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-emerald-600" />
-                    {uploadProgress < 100
-                      ? "Uploading video..."
-                      : "Processing & saving to cloud storage..."}
-                  </span>
-                  <span className="font-medium text-gray-900">
-                    {uploadProgress}%
-                  </span>
-                </div>
-                <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
-                </div>
-                {uploadProgress === 100 && (
-                  <p className="text-xs text-gray-500 italic">
-                    Transferring to ImageKit CDN. This may take a moment for larger videos...
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Form Fields */}
-            {uploadStatus !== "success" && (
-              <div className="space-y-4">
-                {/* Title */}
-                <div>
-                  <label
-                    htmlFor="title"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Title <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    id="title"
-                    name="title"
-                    value={formData.title}
-                    onChange={handleInputChange}
-                    maxLength={MAX_TITLE_LENGTH}
-                    disabled={uploadStatus === "uploading"}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-100 ${
-                      validationErrors.title
-                        ? "border-red-300"
-                        : "border-gray-300"
-                    }`}
-                    placeholder="Enter video title"
-                  />
-                  {validationErrors.title && (
-                    <p className="mt-1 text-sm text-red-600">
-                      {validationErrors.title}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-gray-400">
-                    {formData.title.length}/{MAX_TITLE_LENGTH}
-                  </p>
-                </div>
-
-                {/* Description */}
-                <div>
-                  <label
-                    htmlFor="description"
-                    className="block text-sm font-medium text-gray-700 mb-1"
-                  >
-                    Description
-                  </label>
-                  <textarea
-                    id="description"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    maxLength={MAX_DESCRIPTION_LENGTH}
-                    disabled={uploadStatus === "uploading"}
-                    rows={4}
-                    className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-100 resize-none ${
-                      validationErrors.description
-                        ? "border-red-300"
-                        : "border-gray-300"
-                    }`}
-                    placeholder="Describe your video content..."
-                  />
-                  {validationErrors.description && (
-                    <p className="mt-1 text-sm text-red-600">
-                      {validationErrors.description}
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-gray-400">
-                    {formData.description.length}/{MAX_DESCRIPTION_LENGTH}
-                  </p>
-                </div>
-
-                {/* Category and Visibility */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="category"
-                      className="block text-sm font-medium text-gray-700 mb-1"
-                    >
-                      Category
-                    </label>
-                    <CustomSelect
-                      id="category"
-                      name="category"
-                      value={formData.category}
-                      onChange={handleInputChange}
-                      disabled={uploadStatus === "uploading"}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-100"
-                      options={[
-                        { value: "", label: "Select category" },
-                        { value: "lecture", label: "Lecture" },
-                        { value: "tutorial", label: "Tutorial" },
-                        { value: "lab", label: "Lab Session" },
-                        { value: "seminar", label: "Seminar" },
-                        { value: "workshop", label: "Workshop" },
-                        { value: "other", label: "Other" },
-                      ]}
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="visibility"
-                      className="block text-sm font-medium text-gray-700 mb-1"
-                    >
-                      Visibility
-                    </label>
-                    <CustomSelect
-                      id="visibility"
-                      name="visibility"
-                      value={formData.visibility}
-                      onChange={handleInputChange}
-                      disabled={uploadStatus === "uploading"}
-                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:bg-gray-100"
-                      options={[
-                        { value: "private", label: "Private" },
-                        { value: "public", label: "Public" },
-                        { value: "unlisted", label: "Unlisted" },
-                      ]}
-                    />
-                  </div>
-                </div>
-
-                {/* Upload Button */}
-                <div className="flex justify-end gap-3 pt-4">
-                  <button
-                    onClick={handleReset}
-                    disabled={uploadStatus === "uploading"}
-                    className="px-6 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleUpload}
-                    disabled={uploadStatus === "uploading"}
-                    className="px-6 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors disabled:opacity-50 flex items-center gap-2"
-                  >
-                    {uploadStatus === "uploading" ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Uploading...
-                      </>
-                    ) : (
-                      <>
-                        <Upload className="w-4 h-4" />
-                        Upload Video
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Error Message */}
-        {errorMessage && uploadStatus === "idle" && (
-          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-center gap-2 text-red-700">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            <span className="text-sm">{errorMessage}</span>
-          </div>
-        )}
-      </div>
-
-      {/* Upload Guidelines */}
-      <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-        <h3 className="font-medium text-blue-800 mb-2">Upload Guidelines</h3>
-        <ul className="text-sm text-blue-700 space-y-1">
-          <li>• Videos should be in MP4, WebM, OGG, MOV, or AVI format</li>
-          <li>• Maximum file size is 500MB</li>
-          <li>• Recommended resolution: 1080p (1920x1080)</li>
-          <li>• Ensure you have rights to share the content</li>
-          <li>• Videos are scanned for security before processing</li>
-        </ul>
-      </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

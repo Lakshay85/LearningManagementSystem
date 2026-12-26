@@ -393,7 +393,6 @@ class CourseEnrollment(Base):
     progress = Column(Numeric(5, 2), default=0.0)
     lastAccessedAt = Column(DateTime, nullable=True)
     completedAt = Column(DateTime, nullable=True)
-    certificateId = Column(String, nullable=True)
     enrolledAt = Column(DateTime, server_default=func.now())
     updatedAt = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -443,25 +442,6 @@ class LearningActivity(Base):
     __table_args__ = (
         UniqueConstraint('studentId', 'courseId', 'day', name='uq_learning_activity_student_course_day'),
         Index('ix_learning_activity_courseId_day', 'courseId', 'day'),
-    )
-
-
-class Certificate(Base):
-    """Names are copied, so a certificate still reads as issued after a rename or a deleted course."""
-    __tablename__ = 'certificates'
-
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    code = Column(String(20), unique=True, nullable=False)
-    studentId = Column(UUID(as_uuid=True), ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    courseId = Column(UUID(as_uuid=True), ForeignKey('courses.id', ondelete='SET NULL'), nullable=True)
-    studentName = Column(String, nullable=False)
-    courseTitle = Column(String, nullable=False)
-    instructorName = Column(String, nullable=False)
-    issuedAt = Column(DateTime, nullable=False)
-    revokedAt = Column(DateTime, nullable=True)
-
-    __table_args__ = (
-        UniqueConstraint('studentId', 'courseId', name='uq_certificates_student_course'),
     )
 
 

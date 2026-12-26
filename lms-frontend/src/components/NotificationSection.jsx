@@ -1,7 +1,25 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { X, Bell, Info, CheckCircle, AlertTriangle, Clock, Loader2, RefreshCw } from "lucide-react";
+import { Bell, BookOpen, CalendarDays, Clock, FileText, Info, Megaphone, MessageCircle, NotebookPen, UserPlus, Users, Video, X } from "lucide-react";
 import notificationApi from "../utils/notificationApi";
 import { getApiBaseUrl } from "../utils/apiClient";
+import { Button, EmptyState, IconButton, Notice, Spinner } from "./ui";
+
+const ICONS = {
+    course_published: BookOpen,
+    course_updated: BookOpen,
+    content_added: BookOpen,
+    enrollment_success: BookOpen,
+    new_enrollment: UserPlus,
+    video_uploaded: Video,
+    video_processed: Video,
+    document_uploaded: FileText,
+    system_announcement: Megaphone,
+    reminder: Clock,
+    assignment: NotebookPen,
+    discussion: MessageCircle,
+    live_class: CalendarDays,
+    family: Users,
+};
 
 const NotificationSection = ({ isOpen, onClose }) => {
     const [notifications, setNotifications] = useState([]);
@@ -87,22 +105,6 @@ const NotificationSection = ({ isOpen, onClose }) => {
         }
     }, [isOpen, fetchNotifications]);
 
-    const getIcon = (type) => {
-        switch (type) {
-            case "enrollment_success":
-            case "course_published":
-            case "video_uploaded":
-                return <CheckCircle className="w-5 h-5 text-emerald-500" />;
-            case "reminder":
-                return <AlertTriangle className="w-5 h-5 text-amber-500" />;
-            case "content_added":
-            case "new_enrollment":
-            case "info":
-            default:
-                return <Info className="w-5 h-5 text-blue-500" />;
-        }
-    };
-
     const formatTime = (dateString) => {
         const date = new Date(dateString);
         const now = new Date();
@@ -144,131 +146,61 @@ const NotificationSection = ({ isOpen, onClose }) => {
         }
     };
 
+    useEffect(() => {
+        if (!isOpen) return undefined;
+        const onKey = (event) => event.key === "Escape" && onClose();
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [isOpen, onClose]);
+
+    if (!isOpen) return null;
+
     return (
         <>
-            {/* Overlay */}
-            {isOpen && (
-                <div
-                    className="fixed inset-0 bg-black/20 backdrop-blur-sm z-[60] transition-opacity"
-                    onClick={onClose}
-                />
-            )}
-
-            {/* Slide-in Panel */}
-            <div
-                className={`fixed top-0 right-0 h-full w-full max-w-sm bg-white shadow-2xl z-[70] transform transition-transform duration-500 ease-in-out flex flex-col ${isOpen ? "translate-x-0" : "translate-x-full"
-                    }`}
-            >
-                {/* Header */}
-                <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                        <div className="size-10 rounded-xl bg-indigo-50 flex items-center justify-center text-indigo-600">
-                            <Bell className="w-5 h-5" />
-                        </div>
-                        <div>
-                            <h2 className="text-xl font-bold text-slate-900">Notifications</h2>
-                            <p className="text-xs text-slate-500 font-medium">
-                                You have {unreadCount} unread alert{unreadCount !== 1 ? 's' : ''}
-                            </p>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <button
-                            onClick={fetchNotifications}
-                            className="p-2 hover:bg-slate-100 rounded-lg transition-colors text-slate-400 hover:text-slate-600"
-                            title="Refresh"
-                        >
-                            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
-                        </button>
-                        <button
-                            onClick={onClose}
-                            className="p-2 hover:bg-red-50 rounded-lg transition-colors text-slate-400 hover:text-red-500"
-                        >
-                            <X className="w-6 h-6" />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Content */}
-                <div className="flex-1 overflow-y-auto no-scrollbar">
-                    {loading && notifications.length === 0 ? (
-                        <div className="h-full flex flex-col items-center justify-center p-12">
-                            <Loader2 className="w-8 h-8 text-indigo-500 animate-spin mb-4" />
-                            <p className="text-slate-500 text-sm">Loading notifications...</p>
-                        </div>
-                    ) : error ? (
-                        <div className="h-full flex flex-col items-center justify-center p-12 text-center">
-                            <div className="size-16 rounded-full bg-red-50 flex items-center justify-center mb-4">
-                                <AlertTriangle className="w-8 h-8 text-red-400" />
-                            </div>
-                            <h3 className="text-lg font-bold text-slate-900 mb-1">Error</h3>
-                            <p className="text-slate-500 text-sm">{error}</p>
-                            <button
-                                onClick={fetchNotifications}
-                                className="mt-4 px-4 py-2 bg-indigo-500 text-white rounded-lg text-sm hover:bg-indigo-600 transition-colors"
-                            >
-                                Try Again
-                            </button>
-                        </div>
-                    ) : notifications.length > 0 ? (
-                        <div className="divide-y divide-slate-50">
-                            {notifications.map((n) => (
-                                <div
-                                    key={n.id}
-                                    onClick={() => handleNotificationClick(n)}
-                                    className={`p-6 hover:bg-slate-50/50 transition-colors cursor-pointer relative group ${!n.isRead ? "bg-indigo-50/30" : ""
-                                        }`}
-                                >
-                                    {!n.isRead && (
-                                        <div className="absolute left-0 top-0 bottom-0 w-1 bg-indigo-500" />
-                                    )}
-                                    <div className="flex gap-4">
-                                        <div className="mt-1">{getIcon(n.type)}</div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center justify-between mb-1">
-                                                <h4 className="text-sm font-bold text-slate-900 truncate">
-                                                    {n.title}
-                                                </h4>
-                                                <span className="text-[10px] font-bold text-slate-400 flex items-center gap-1 uppercase tracking-wider">
-                                                    <Clock className="w-3 h-3" />
-                                                    {formatTime(n.createdAt)}
-                                                </span>
-                                            </div>
-                                            <p className="text-sm text-slate-600 leading-relaxed">
-                                                {n.message}
-                                            </p>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    ) : (
-                        <div className="h-full flex flex-col items-center justify-center p-12 text-center">
-                            <div className="size-16 rounded-full bg-slate-50 flex items-center justify-center mb-4">
-                                <Bell className="w-8 h-8 text-slate-300" />
-                            </div>
-                            <h3 className="text-lg font-bold text-slate-900 mb-1">All Caught Up!</h3>
-                            <p className="text-slate-500 text-sm">No new notifications at the moment.</p>
+            <div className="fixed inset-0 z-50 bg-slate-950/40" onClick={onClose} aria-hidden="true" />
+            <section role="dialog" aria-label="Notifications" className="fixed inset-y-0 right-0 z-50 w-full max-w-sm flex flex-col bg-surface border-l border-line shadow-2xl animate-enter">
+                <header className="flex items-center gap-1 h-15 pl-5 pr-3 shrink-0 border-b border-line">
+                    <h2 className="flex-1 text-base font-semibold text-slate-900">
+                        Notifications
+                        {unreadCount > 0 && <span className="ml-2 text-sm font-normal text-slate-500">{unreadCount} unread</span>}
+                    </h2>
+                    {unreadCount > 0 && <Button variant="ghost" size="sm" onClick={markAllAsRead}>Mark all read</Button>}
+                    <IconButton label="Close" icon={X} onClick={onClose} autoFocus />
+                </header>
+                <div className="flex-1 overflow-y-auto">
+                    {loading && notifications.length === 0 && <Spinner label="Loading notifications" />}
+                    {error && (
+                        <div className="p-5">
+                            <Notice action={<button onClick={fetchNotifications} className="font-semibold underline">Try again</button>}>{error}</Notice>
                         </div>
                     )}
+                    {!loading && !error && notifications.length === 0 && (
+                        <EmptyState icon={Bell} title="You are up to date" description="News about your courses, classes and questions appears here." className="pt-24" />
+                    )}
+                    <ul className="divide-y divide-line">
+                        {notifications.map((n) => {
+                            const Icon = ICONS[n.type] || Info;
+                            return (
+                                <li key={n.id}>
+                                    <button onClick={() => handleNotificationClick(n)} className="w-full flex gap-3.5 px-5 py-4 text-left hover:bg-slate-50 transition-colors">
+                                        <span className={`grid place-items-center w-8 h-8 shrink-0 rounded-lg ${n.isRead ? "bg-slate-100 text-slate-500" : "bg-brand-50 text-brand-700"}`}><Icon className="w-4 h-4" aria-hidden="true" /></span>
+                                        <span className="flex-1 min-w-0">
+                                            <span className="flex items-baseline justify-between gap-3">
+                                                <span className={`text-sm truncate ${n.isRead ? "text-slate-700" : "font-semibold text-slate-900"}`}>{n.title}</span>
+                                                <span className="shrink-0 text-xs text-slate-500">{formatTime(n.createdAt)}</span>
+                                            </span>
+                                            <span className="block mt-0.5 text-sm text-slate-500">{n.message}</span>
+                                        </span>
+                                        {!n.isRead && <span className="w-2 h-2 mt-1.5 rounded-full bg-brand-500 shrink-0"><span className="sr-only">Unread</span></span>}
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
-
-                {/* Footer */}
-                {notifications.length > 0 && (
-                    <div className="p-6 border-t border-slate-100 bg-slate-50/50">
-                        <button
-                            onClick={markAllAsRead}
-                            disabled={unreadCount === 0}
-                            className="w-full py-3 bg-white border border-slate-200 text-slate-600 font-bold rounded-2xl hover:bg-white hover:border-indigo-500 hover:text-indigo-600 transition-all shadow-sm focus:outline-none focus:ring-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-slate-200 disabled:hover:text-slate-600"
-                        >
-                            Mark All as Read
-                        </button>
-                    </div>
-                )}
-            </div>
+            </section>
         </>
     );
 };
 
 export default NotificationSection;
-

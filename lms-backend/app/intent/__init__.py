@@ -7,6 +7,5 @@ from app.intent.types import (
 from app.intent.service import (
     intent_detection_service,
     response_generator_service,
-    conversation_context_service,
     intent_cache_service
 )

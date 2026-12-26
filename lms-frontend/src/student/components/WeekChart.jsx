@@ -44,19 +44,19 @@ const WeekChart = ({ days }) => {
                 onMouseEnter={() => setActive(index)}
                 onFocus={() => setActive(index)}
                 onBlur={() => setActive(null)}
-                className="relative flex-1 flex items-end justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                className="relative flex-1 flex items-end justify-center rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               >
                 <div
-                  className={`w-6 rounded-t-[4px] transition-colors ${active === index ? "bg-indigo-800" : "bg-indigo-600"}`}
+                  className={`w-6 rounded-t-[4px] transition-colors ${active === index ? "bg-brand-400" : "bg-brand-500"}`}
                   style={{ height: `${height}%`, minHeight: day.seconds ? 3 : 0 }}
                 />
                 {active === index && (
                   <div
-                    className="absolute z-10 mb-2 px-3 py-2 rounded-lg bg-slate-900 text-white text-xs whitespace-nowrap pointer-events-none"
+                    className="absolute z-10 mb-2 px-3 py-2 rounded-lg bg-ink text-white text-xs whitespace-nowrap pointer-events-none"
                     style={{ bottom: `${Math.min(height, 75)}%` }}
                   >
                     <div className="font-semibold">{formatLearningTime(day.seconds)}</div>
-                    <div className="text-slate-300">{label}</div>
+                    <div className="text-[#a9b4c9]">{label}</div>
                   </div>
                 )}
               </div>

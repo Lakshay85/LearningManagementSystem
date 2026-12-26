@@ -12,7 +12,7 @@ Each phase ends with passing tests and a working app before the next one starts.
 | 5 | Assignments and discussions | Done |
 | 6 | AI for videos and study tools | Done |
 | 7 | Parent portal, live classes, calendar | Done |
-| 8 | Coupons and faculty earnings | Planned |
+| 8 | Coupons and faculty earnings | Done |
 
 ## Phase 1: security and bug fixes
 
@@ -121,10 +121,19 @@ English and finds less in them.
 Messages never contain a time of day, because the server does not know the reader's time zone; the calendar does.
 
 ## Phase 8: coupons and faculty earnings
-- Coupon codes checked by the server at checkout
-- Earnings and payout reports for faculty and admins
+- [x] Coupons with a percentage or an amount off, a limit of uses and an end date; every student can use a code once
+- [x] The server checks the code and works out the price; a full discount enrolls without a payment
+- [x] The platform's share is set by an administrator and stored with every sale, so a change applies to new sales only
+- [x] Earnings for teachers: per month, course and sale, and as a spreadsheet
+- [x] Finance page for administrators: sales, what every teacher is owed, and a record of payouts
+- [x] A sale can be paid out after a few days, which leaves time for refunds; a refund after a payout settles with later sales
+- [x] Records of sales stay when a course or an account is deleted
+
+The app moves no money to teachers. An administrator sends it, for example by bank transfer, and writes it down.
+Fees of the payment provider are carried by the platform. Bank details of teachers are not stored.
 
 ## Decisions needed later
 - Email: an SMTP account, before real users can reset their password (see `lms-backend/.env.example`)
 - Google sign-in, if wanted: a client ID from the Google Cloud console
-- Phase 8: platform commission rate and payout process
+- The platform's share (now 20%) and the days until a payout (now 7), under System Settings, Sales
+- Live payments: the app accepts only Razorpay test keys so far

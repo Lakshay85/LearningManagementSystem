@@ -22,6 +22,8 @@ import { payForCourse } from "../../utils/paymentApi";
 import CourseRating from "../../components/common/CourseRating";
 import LessonPreview from "../components/LessonPreview";
 import CourseReviews from "../components/reviews/CourseReviews";
+import CouponField from "../components/CouponField";
+import { formatMoney } from "../../utils/formatMoney";
 
 const ContentTypeIcon = ({ type, className = "w-5 h-5" }) => {
   switch (type) {
@@ -166,9 +168,11 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
   const [contentSummary, setContentSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [enrolling, setEnrolling] = useState(false);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState(null); // the content could not be loaded
+  const [enrollError, setEnrollError] = useState(null);
   const [expandedSections, setExpandedSections] = useState({});
   const [previewLesson, setPreviewLesson] = useState(null);
+  const [quote, setQuote] = useState(null); // the price with a coupon
 
   useEffect(() => {
     const fetchContentSummary = async () => {
@@ -225,13 +229,15 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
       ? Number(course.discountPrice)
       : Number(course.price || 0);
   const isPaidCourse = !course.isFree && effectivePrice > 0;
+  const isFullyDiscounted = quote?.amountPaise === 0;
+  const pricePaise = quote ? quote.amountPaise : Math.round(effectivePrice * 100);
 
   const handleEnroll = async () => {
     try {
       setEnrolling(true);
-      setError(null);
+      setEnrollError(null);
       if (isPaidCourse) {
-        await payForCourse(course);
+        await payForCourse(course, quote?.couponCode);
       } else {
         await studentApi.enrollInCourse(course.id);
       }
@@ -243,7 +249,7 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
     } catch (err) {
       if (err?.cancelled) return; // student closed the payment window
       console.error("Failed to enroll:", err);
-      setError(err.message || "Failed to enroll in course. Please try again.");
+      setEnrollError(err.message || "Failed to enroll in course. Please try again.");
     } finally {
       setEnrolling(false);
     }
@@ -407,24 +413,25 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
 
         {/* Footer */}
         <div className="p-6 border-t border-gray-200 flex-shrink-0 bg-gray-50">
-          {error && (
-            <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-              {error}
+          {enrollError && (
+            <div role="alert" className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+              {enrollError}
             </div>
           )}
-          <div className="flex items-center justify-between">
-            <div className="text-sm text-gray-500">
-              {course.isFree ? (
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="text-sm text-gray-500 space-y-2">
+              {!isPaidCourse ? (
                 <span className="text-green-600 font-semibold">
                   Free Course
                 </span>
               ) : (
-                <span>
-                  Price:{" "}
-                  <span className="font-semibold text-gray-900">
-                    {course.currency || "INR"} {effectivePrice || "N/A"}
-                  </span>
-                </span>
+                <>
+                  <p>
+                    Price: <span className="font-semibold text-gray-900">{formatMoney(pricePaise)}</span>
+                    {quote && <s className="ml-2 text-gray-500">{formatMoney(quote.pricePaise)}</s>}
+                  </p>
+                  <CouponField courseId={course.id} quote={quote} onQuote={setQuote} />
+                </>
               )}
             </div>
             <div className="flex items-center gap-3">
@@ -442,10 +449,10 @@ const CourseContentPreview = ({ course, onClose, onEnrollSuccess }) => {
                 {enrolling ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    {isPaidCourse ? "Processing..." : "Enrolling..."}
+                    {isPaidCourse && !isFullyDiscounted ? "Processing..." : "Enrolling..."}
                   </>
-                ) : isPaidCourse ? (
-                  `Pay ${course.currency || "INR"} ${effectivePrice} & Enroll`
+                ) : isPaidCourse && !isFullyDiscounted ? (
+                  `Pay ${formatMoney(pricePaise)} & Enroll`
                 ) : (
                   "Enroll Now"
                 )}

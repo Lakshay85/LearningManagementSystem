@@ -37,6 +37,9 @@ const ALL_PERMISSIONS = [
   { id: "llm.view_usage", label: "View LLM Intelligence Telemetry", category: "AI & LLM Governance" },
   { id: "llm.configure", label: "Configure LLM Limits & Quotas", category: "AI & LLM Governance" },
 
+  { id: "finance.view", label: "View Sales & Earnings", category: "Finance" },
+  { id: "finance.manage", label: "Manage Coupons & Record Payouts", category: "Finance" },
+
   { id: "system.settings", label: "Manage Platform System Settings", category: "System & Audit" },
   { id: "audit.logs_view", label: "Inspect Security Audit Logs", category: "System & Audit" },
   { id: "admin.manage", label: "Manage Administrator Roles", category: "System & Audit" },

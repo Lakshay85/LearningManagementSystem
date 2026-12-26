@@ -19,6 +19,7 @@ import { applyThemeFonts } from "./settings/themeUtils";
 import AssignmentManager from "./assignments/AssignmentManager";
 import QuestionInbox from "./QuestionInbox";
 import AiLessons from "./ai/AiLessons";
+import Earnings from "./Earnings";
 import TeacherCalendar from "./live/TeacherCalendar";
 import QuizManager from "./quiz/QuizManager";
 import QuizBuilder from "./quiz/QuizBuilder";
@@ -75,6 +76,8 @@ function FacultyDashboard() {
         return <AssignmentManager />;
       case "calendar":
         return <TeacherCalendar />;
+      case "earnings":
+        return <Earnings />;
       case "ai-study":
         return <AiLessons />;
       case "questions":

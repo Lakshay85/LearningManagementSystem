@@ -374,6 +374,26 @@ POST  /calendar/feed                     {"renew": false}   the path of the feed
 GET   /calendar/feed/:token.ics          for calendar apps, without signing in
 ```
 
+### Coupons, Earnings and Payouts
+Every amount is in paise.
+```
+POST   /payments/courses/:courseId/quote   {"couponCode": "SAVE20"}   the price with a coupon
+POST   /payments/courses/:courseId/order   {"couponCode": "SAVE20"}   optional; {"status": "paid"} when nothing is left to pay
+GET    /coupons                            (Faculty: own courses, admin: all)
+POST   /coupons                            {"code": "SAVE20", "courseId": "...", "percentOff": 20, "maxUses": 50, "expiresAt": null}
+PATCH  /coupons/:id                        {"isActive": false}, "maxUses", "expiresAt"
+DELETE /coupons/:id
+GET    /faculty/earnings                   totals, months, courses and payouts
+GET    /faculty/earnings/sales?page=1
+GET    /faculty/earnings/export            CSV
+GET    /admin/earnings                     all teachers
+GET    /admin/earnings/:teacherId          and /export
+POST   /admin/payouts                      {"teacherId": "...", "amountPaise": 500000, "reference": "..."}   records a payout, moves no money
+DELETE /admin/payouts/:id                  one that was recorded by mistake
+```
+Use `amountOffPaise` instead of `percentOff` for a fixed amount. Without a `courseId` a coupon is valid for all courses, which
+only administrators can do.
+
 ### Moderation (Admin)
 ```
 GET    /admin/moderation/posts?search=&page=1

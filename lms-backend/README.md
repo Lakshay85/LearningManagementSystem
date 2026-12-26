@@ -45,6 +45,7 @@ lms-backend/
 │   ├── messaging/      # In-process asynchronous event dispatcher
 │   ├── models/         # SQLAlchemy models (LMS & RAG)
 │   ├── notifications/  # Notification services, consumers & SSE
+│   ├── payments/       # Checkout, coupons, earnings and payouts
 │   ├── rag/            # Full RAG pipeline, structure parser, vector retrieval
 │   ├── storage/        # File storage provider
 │   ├── study/          # Transcripts, summaries, flashcards, practice

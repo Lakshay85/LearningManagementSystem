@@ -42,6 +42,7 @@ from app.study.router import router as study_router
 from app.calendar.router import router as calendar_router
 from app.family.router import router as family_router
 from app.live.router import router as live_router
+from app.payments.finance_router import router as finance_router
 from app.models.models import User
 
 def public_user(user: User) -> dict:
@@ -126,6 +127,7 @@ app.include_router(study_router)
 app.include_router(family_router)
 app.include_router(live_router)
 app.include_router(calendar_router)
+app.include_router(finance_router)
 
 @app.get("/")
 def read_root():

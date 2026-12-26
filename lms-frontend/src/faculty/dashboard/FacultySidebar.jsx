@@ -19,6 +19,7 @@ import {
   List,
   ListCollapse,
   CalendarDays,
+  Wallet,
   ClipboardCheck,
   MessageCircleQuestion,
   NotebookPen,
@@ -64,6 +65,7 @@ const FacultySidebar = ({ activeTab, setActiveTab }) => {
     { icon: Sparkles, label: "AI Study Tools", id: "ai-study" },
     { icon: Users, label: "Students", id: "students" },
     { icon: BarChart3, label: "Analytics", id: "analytics" },
+    { icon: Wallet, label: "Earnings", id: "earnings" },
   ];
 
   const contentItems = [

@@ -13,7 +13,10 @@ export const loadRazorpayCheckout = () =>
   });
 
 const paymentApi = {
-  createOrder: (courseId) => apiClient(`/payments/courses/${courseId}/order`, { method: "POST" }),
+  createOrder: (courseId, couponCode = null) =>
+    apiClient(`/payments/courses/${courseId}/order`, { method: "POST", data: { couponCode } }),
+  /** What the course costs with a coupon: { couponCode, pricePaise, discountPaise, amountPaise } */
+  quote: (courseId, couponCode) => apiClient(`/payments/courses/${courseId}/quote`, { method: "POST", data: { couponCode } }),
   verify: (payload) => apiClient("/payments/verify", { method: "POST", data: payload }),
   cancel: (razorpayOrderId) =>
     apiClient("/payments/cancel", { method: "POST", data: { razorpay_order_id: razorpayOrderId } }),
@@ -21,13 +24,14 @@ const paymentApi = {
 
 /**
  * Opens Razorpay Checkout for a paid course.
- * The amount comes from the server order, never from the client.
+ * The amount comes from the server order, never from the client. The coupon is checked there as well.
  * Resolves when the server has verified the payment and enrolled the student.
  * Rejects with { cancelled: true } if the student closes the window.
  */
-export const payForCourse = async (course, prefill = {}) => {
+export const payForCourse = async (course, couponCode = null, prefill = {}) => {
+  const order = await paymentApi.createOrder(course.id, couponCode);
+  if (order.status === "paid") return order; // the coupon covered everything
   await loadRazorpayCheckout();
-  const order = await paymentApi.createOrder(course.id);
 
   return new Promise((resolve, reject) => {
     const rzp = new window.Razorpay({

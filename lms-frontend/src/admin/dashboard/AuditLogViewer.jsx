@@ -98,6 +98,8 @@ const AuditLogViewer = () => {
               <option value="content.removed">Content Removed</option>
               <option value="post.removed">Question or Reply Removed</option>
               <option value="review.removed">Review Removed</option>
+              <option value="payout.recorded">Payout Recorded</option>
+              <option value="payout.removed">Payout Removed</option>
               <option value="quiz.removed">Quiz Archived</option>
               <option value="system.setting_changed">Setting Changed</option>
             </CustomSelect>

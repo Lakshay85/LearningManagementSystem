@@ -1,4 +1,5 @@
 import apiClient, { uploadWithProgress } from "./apiClient";
+import saveBlob from "./saveBlob";
 
 const toFormData = (fields, files) => {
   const form = new FormData();
@@ -36,13 +37,7 @@ const assignmentApi = {
 
   /** Loaded with the session instead of linked to, so an expired sign-in is renewed first */
   download: async (file) => {
-    const blob = await apiClient(`/assignments/files/${file.id}`, { responseType: "blob" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = file.name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    saveBlob(await apiClient(`/assignments/files/${file.id}`, { responseType: "blob" }), file.name);
   },
 };
 

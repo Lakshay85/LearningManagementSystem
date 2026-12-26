@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clock import utcnow
 from app.config import settings
-from app.payments import razorpay_client
+from app.payments import coupons, razorpay_client
 from app.payments.models import PaymentOrder, PaymentStatus
 from app.payments.pricing import amount_in_paise, is_paid_course, MIN_AMOUNT_PAISE
 
@@ -27,8 +27,12 @@ def ensure_configured() -> None:
         raise HTTPException(status_code=503, detail="Only Razorpay test keys (rzp_test_...) are allowed.")
 
 
-async def create_course_order(db: AsyncSession, course, user_id: str, already_enrolled: bool) -> dict:
-    ensure_configured()
+async def create_course_order(db: AsyncSession, course, user_id: str, already_enrolled: bool, *, coupon_code: Optional[str] = None,
+                              commission_percent=0, enroll: Optional["EnrollFn"] = None) -> dict:
+    """An order at the price of this moment. When a coupon takes off everything, nothing has to be paid and
+    `enroll` is called right away."""
+    if not coupon_code:
+        ensure_configured()
     if already_enrolled:
         raise HTTPException(status_code=409, detail="You are already enrolled in this course")
     if not is_paid_course(course):
@@ -38,6 +42,13 @@ async def create_course_order(db: AsyncSession, course, user_id: str, already_en
     amount = amount_in_paise(course)
     if amount < MIN_AMOUNT_PAISE:
         raise HTTPException(status_code=400, detail="Course price is below the minimum payable amount.")
+    coupon, discount = None, 0
+    if coupon_code:  # locked until the order is stored, so that two students cannot take the last use
+        coupon = await coupons.usable(db, coupon_code, course.id, user_id, lock=True)
+        discount = coupons.discount(coupon, amount)
+        amount -= discount
+        if amount:
+            ensure_configured()
 
     if await has_paid_order(db, user_id, str(course.id)):
         raise HTTPException(status_code=409, detail="You already paid for this course. Use enroll to get access.")
@@ -48,6 +59,7 @@ async def create_course_order(db: AsyncSession, course, user_id: str, already_en
             PaymentOrder.courseId == course.id,
             PaymentOrder.status == PaymentStatus.CREATED,
             PaymentOrder.amountPaise == amount,
+            PaymentOrder.couponId == (coupon.id if coupon else None),
         )).order_by(PaymentOrder.createdAt.desc()).limit(1)
     )).scalar_one_or_none()
     if existing:  # reuse the open order instead of creating a second chargeable one
@@ -57,13 +69,23 @@ async def create_course_order(db: AsyncSession, course, user_id: str, already_en
         }
 
     order_id = uuid.uuid4()
+    terms = dict(teacherId=getattr(course, "instructorId", None), courseTitle=course.title, discountPaise=discount,
+                 couponId=coupon.id if coupon else None, couponCode=coupon.code if coupon else None,
+                 commissionPercent=commission_percent)
+    if amount == 0:
+        order = PaymentOrder(id=order_id, userId=UUID(str(user_id)), courseId=course.id, amountPaise=0, currency=CURRENCY,
+                             status=PaymentStatus.CREATED, razorpayOrderId=f"free_{order_id.hex}", **terms)
+        db.add(order)
+        course_id = str(course.id)
+        await fulfill_order(db, order, None, enroll)
+        return {"status": "paid", "amount": 0, "courseId": course_id}
     rp = await razorpay_client.create_order(
         settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET, amount, CURRENCY,
         receipt=str(order_id)[:40], notes={"courseId": str(course.id), "userId": str(user_id)},
     )
     order = PaymentOrder(
         id=order_id, userId=UUID(str(user_id)), courseId=course.id, amountPaise=amount,
-        currency=CURRENCY, status=PaymentStatus.CREATED, razorpayOrderId=rp["id"],
+        currency=CURRENCY, status=PaymentStatus.CREATED, razorpayOrderId=rp["id"], **terms,
     )
     db.add(order)
     await db.commit()
@@ -87,7 +109,7 @@ async def _get_order(db: AsyncSession, razorpay_order_id: str, user_id: Optional
 EnrollFn = Callable[[AsyncSession, str, str], Awaitable[object]]
 
 
-async def fulfill_order(db: AsyncSession, order: PaymentOrder, payment_id: str, enroll: EnrollFn) -> bool:
+async def fulfill_order(db: AsyncSession, order: PaymentOrder, payment_id: Optional[str], enroll: EnrollFn) -> bool:
     """Record the payment durably, then enroll. Safe to call repeatedly. Returns True if newly marked paid.
 
     Order of operations matters:
@@ -206,13 +228,14 @@ async def _handle_refund(db: AsyncSession, payload: dict, revoke: Optional[Revok
         total = (await fetch_payment_fn(settings.RAZORPAY_KEY_ID, settings.RAZORPAY_KEY_SECRET, payment_id)).get("amount_refunded")
     if not isinstance(total, int) or total <= 0:
         return {"status": "ignored"}
+    still_there = order.courseId and order.userId
     order_course, order_user = str(order.courseId), str(order.userId)
     order.refundedPaise = min(max(order.refundedPaise or 0, total), order.amountPaise)
     fully = order.refundedPaise >= order.amountPaise
     if fully:
         order.status = PaymentStatus.REFUNDED
     await db.commit()
-    if fully and revoke:
+    if fully and revoke and still_there:
         await revoke(db, order_course, order_user)
     return {"status": "refunded" if fully else "partial_refund_recorded"}
 

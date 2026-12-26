@@ -13,6 +13,7 @@ import {
   Sparkles,
   RefreshCw,
   AlertCircle,
+  Wallet,
 } from "lucide-react";
 
 const SystemSettings = () => {
@@ -68,6 +69,8 @@ const SystemSettings = () => {
   const enableStudentRAG = settings.enableStudentRAG?.value ?? true;
   const enableTranscripts = settings.enableTranscripts?.value ?? true;
   const enableStudyAI = settings.enableStudyAI?.value ?? true;
+  const commission = settings.platformCommissionPercent?.value ?? 20;
+  const holdDays = settings.payoutHoldDays?.value ?? 7;
   const defaultDailyLimit = settings.defaultDailyLLMLimit?.value ?? 50;
   const defaultMonthlyLimit = settings.defaultMonthlyLLMLimit?.value ?? 500;
 
@@ -168,6 +171,48 @@ const SystemSettings = () => {
       </div>
 
       <EmailSettings />
+
+      <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
+        <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+          <Wallet className="w-4 h-4 text-indigo-600" /> Sales
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-2xl text-xs">
+            <div>
+              <label htmlFor="setting-commission" className="block font-semibold text-slate-700 mb-1">Platform's share in percent</label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="setting-commission"
+                  type="number"
+                  min="0"
+                  max="100"
+                  step="0.5"
+                  defaultValue={commission}
+                  onBlur={(e) => e.target.value !== "" && Number(e.target.value) !== commission && handleUpdate("platformCommissionPercent", Number(e.target.value))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono text-xs"
+                />
+                {successKey === "platformCommissionPercent" && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />}
+              </div>
+              <span className="text-[10px] text-slate-500 mt-1 block">Applies to new sales only</span>
+            </div>
+            <div>
+              <label htmlFor="setting-hold" className="block font-semibold text-slate-700 mb-1">Days until a sale can be paid out</label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="setting-hold"
+                  type="number"
+                  min="0"
+                  max="90"
+                  step="1"
+                  defaultValue={holdDays}
+                  onBlur={(e) => e.target.value !== "" && Number(e.target.value) !== holdDays && handleUpdate("payoutHoldDays", Number(e.target.value))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 font-mono text-xs"
+                />
+                {successKey === "payoutHoldDays" && <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />}
+              </div>
+              <span className="text-[10px] text-slate-500 mt-1 block">Leaves time for refunds</span>
+            </div>
+        </div>
+      </div>
 
       {/* Section 2: AI Subsystem & Quota Defaults */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-4">

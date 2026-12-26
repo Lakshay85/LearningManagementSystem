@@ -149,6 +149,10 @@ class Permission(str, Enum):
     LLM_VIEW_USAGE = 'llm.view_usage'     # view usage analytics
     LLM_CONFIGURE = 'llm.configure'       # set per-user limits
     
+    # Money
+    FINANCE_VIEW = 'finance.view'          # sales and what teachers are owed
+    FINANCE_MANAGE = 'finance.manage'      # coupons, recording payouts
+
     # System settings
     SYSTEM_SETTINGS = 'system.settings'    # global platform config
     AUDIT_LOGS_VIEW = 'audit.logs_view'    # view audit trail
@@ -169,6 +173,8 @@ class AuditAction(str, Enum):
     POST_REMOVED = 'post.removed'
     REVIEW_REMOVED = 'review.removed'
     QUIZ_REMOVED = 'quiz.removed'
+    PAYOUT_RECORDED = 'payout.recorded'
+    PAYOUT_REMOVED = 'payout.removed'
     SYSTEM_SETTING_CHANGED = 'system.setting_changed'
     ADMIN_LOGIN = 'admin.login'
 

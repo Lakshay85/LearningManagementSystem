@@ -22,7 +22,8 @@ from app.auth.service import AuthService
 from app.email import templates
 from app.email.mailer import mailer
 from app.admin.schemas import CreateUserSchema
-from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, default_llm_limits
+from app.admin.settings_store import DEFAULT_SYSTEM_SETTINGS, check_setting, default_llm_limits
+from app.payments.pricing import is_paid_course
 from app.rag import lessons as ai_lessons
 from app.rag.service import rag_service
 from app.storage import private_files
@@ -665,6 +666,7 @@ class AdminService:
                 "instructorName": instructor_name,
                 "instructorEmail": email,
                 "thumbnailUrl": c.thumbnailUrl,
+                "isFree": not is_paid_course(c),
                 "createdAt": to_iso(c.createdAt),
                 "publishedAt": to_iso(c.publishedAt)
             })
@@ -1169,6 +1171,7 @@ class AdminService:
         actor_id: str,
         ip_address: Optional[str] = None
     ) -> dict:
+        check_setting(key, value)
         setting = await db.get(SystemSetting, key)
         actor_uuid = None
         try:

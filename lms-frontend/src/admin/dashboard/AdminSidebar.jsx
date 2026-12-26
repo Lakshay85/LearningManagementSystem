@@ -8,6 +8,7 @@ import {
   FolderOpen,
   ClipboardCheck,
   MessageSquareWarning,
+  Wallet,
   Cpu,
   History,
   Settings,
@@ -70,6 +71,7 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
         { icon: FolderOpen, label: "Content & Files", id: "content" },
         { icon: ClipboardCheck, label: "Quizzes", id: "quizzes" },
         { icon: MessageSquareWarning, label: "Comments & Reviews", id: "moderation" },
+        { icon: Wallet, label: "Finance", id: "finance" },
       ],
     },
     {

@@ -14,9 +14,23 @@ DEFAULT_SYSTEM_SETTINGS = {
     "enableStudentRAG": {"value": True, "description": "Enable student AI chat with course materials"},
     "enableTranscripts": {"value": True, "description": "Send the sound of course videos to Groq to create transcripts"},
     "enableStudyAI": {"value": True, "description": "Create summaries, flashcards and practice questions with AI"},
+    "platformCommissionPercent": {"value": 20, "description": "The platform's share of every new sale, in percent"},
+    "payoutHoldDays": {"value": 7, "description": "Days until a sale can be paid out, to leave time for refunds"},
     "defaultDailyLLMLimit": {"value": 50, "description": "Default daily LLM calls quota for new users (0=unlimited)"},
     "defaultMonthlyLLMLimit": {"value": 500, "description": "Default monthly LLM calls quota for new users (0=unlimited)"}
 }
+
+
+# Settings that money depends on: the highest value allowed, and whether it has to be a whole number
+NUMBERS = {"platformCommissionPercent": (100, False), "payoutHoldDays": (90, True)}
+
+
+def check_setting(key: str, value: Any) -> None:
+    if key not in NUMBERS:
+        return
+    highest, whole = NUMBERS[key]
+    if isinstance(value, bool) or not isinstance(value, int if whole else (int, float)) or not 0 <= value <= highest:
+        raise HTTPException(status_code=400, detail=f"Enter a {'whole ' if whole else ''}number from 0 to {highest}")
 
 
 async def get_setting(db: AsyncSession, key: str) -> Any:

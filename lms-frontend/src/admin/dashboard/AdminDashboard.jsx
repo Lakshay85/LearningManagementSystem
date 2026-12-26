@@ -8,6 +8,7 @@ import UserDetail from "./UserDetail";
 import CourseOversight from "./CourseOversight";
 import ContentOversight from "./ContentOversight";
 import Moderation from "./Moderation";
+import Finance from "./Finance";
 import QuizOversight from "./QuizOversight";
 import LLMUsageDashboard from "./LLMUsageDashboard";
 import AuditLogViewer from "./AuditLogViewer";
@@ -51,6 +52,8 @@ function AdminDashboard() {
         return <ContentOversight />;
       case "quizzes":
         return <QuizOversight />;
+      case "finance":
+        return <Finance />;
       case "moderation":
         return <Moderation />;
       case "llm-usage":
